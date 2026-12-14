@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 type User = { id: string; email: string; displayName: string };
 type Machine = { id: string; name: string; operatingSystem: string; cpuCores: number; memoryGb: number; storageGb: number; gpuClass: string | null; status: string; createdAt?: string };
+type AccountSession = { id: string; createdAt: string; expiresAt: string; current: boolean };
 
 const statusText: Record<string, string> = {
   DRAFT: "कॉन्फ़िगरेशन सुरक्षित", QUEUED: "कतार में", PROVISIONING: "सर्वर तैयार हो रहा है",
@@ -13,7 +14,7 @@ const statusText: Record<string, string> = {
 
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
-  const [machines, setMachines] = useState<Machine[]>([]);
+  const [machines, setMachines] = useState<Machine[]>([]);\n  const [sessions, setSessions] = useState<AccountSession[]>([]);\n  const [securityBusy, setSecurityBusy] = useState(false);
   const [mode, setMode] = useState<"login" | "register">("register");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -37,7 +38,31 @@ export default function Home() {
     }).catch(() => undefined);
   }, []);
 
-  useEffect(() => { if (user) loadMachines(); }, [user]);
+  async function loadSessions() {
+    const res = await fetch("/api/auth/sessions");
+    if (res.ok) { const data = await res.json(); setSessions(data.sessions); }
+  }
+
+  async function revokeOtherSessions() {
+    setSecurityBusy(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/auth/sessions", { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "अन्य सत्र बंद नहीं हो सके।");
+      setMessage(data.message);
+      await loadSessions();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "नेटवर्क त्रुटि।");
+    } finally {
+      setSecurityBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (user) { loadMachines(); loadSessions(); }
+    else setSessions([]);
+  }, [user]);
 
   async function submitAuth(form: FormData) {
     setBusy(true); setMessage("");
@@ -56,7 +81,7 @@ export default function Home() {
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    setUser(null); setMachines([]); setMessage("आप लॉग आउट हो गए हैं।");
+    setUser(null); setMachines([]); setSessions([]); setMessage("आप लॉग आउट हो गए हैं।");
   }
 
   async function saveMachine() {
@@ -123,6 +148,12 @@ export default function Home() {
         <section className="dashboard">
           <div className="section-heading"><div><div className="eyebrow">YOUR CONTROL CENTER</div><h2>नमस्ते, {user.displayName}</h2><p className="subheading">आपका क्लाउड वर्कस्पेस यहाँ से प्रबंधित होगा।</p></div><button className="button primary" onClick={() => setShowForm(v => !v)}>＋ नया कंप्यूटर</button></div>
           <div className="status-banner"><span className="status-icon">i</span><div><b>क्लाउड सर्वर अभी कनेक्ट नहीं है</b><p>आप खाता और कंप्यूटर कॉन्फ़िगरेशन तैयार कर सकते हैं। वास्तविक मशीन शुरू करने की सुविधा सर्वर प्रदाता जुड़ने के बाद उपलब्ध होगी। अभी कोई सर्वर शुल्क नहीं लग रहा है।</p></div><span className="status-pill">SETUP PHASE</span></div>
+          <section className="security-panel">
+            <div className="security-heading"><div><div className="eyebrow">ACCOUNT SECURITY</div><h3>लॉगिन किए गए डिवाइस</h3><p>यहाँ आपके खाते के सक्रिय लॉगिन सत्र दिखाई देते हैं।</p></div><span className="session-count">{sessions.length} सक्रिय</span></div>
+            {sessions.length === 0 ? <p className="fine-print">सत्रों की जानकारी लोड हो रही है या उपलब्ध नहीं है।</p> : <div className="session-list">{sessions.map(session => <div className="session-item" key={session.id}><span className="session-device">▣</span><div className="session-details"><b>{session.current ? "यह वर्तमान डिवाइस है" : "अन्य डिवाइस / ब्राउज़र"}</b><span>लॉगिन: {new Date(session.createdAt).toLocaleString("hi-IN")}</span><span>समाप्ति: {new Date(session.expiresAt).toLocaleString("hi-IN")}</span></div>{session.current && <span className="current-session">वर्तमान</span>}</div>)}</div>}
+            <button className="button secondary small" onClick={revokeOtherSessions} disabled={securityBusy || sessions.filter(session => !session.current).length === 0}>{securityBusy ? "कृपया प्रतीक्षा करें…" : "अन्य सभी डिवाइसों से लॉगआउट करें"}</button>
+            <p className="fine-print">इससे केवल दूसरे लॉगिन सत्र बंद होंगे। यह डिवाइस लॉगिन रहेगा।</p>
+          </section>
           {showForm && <div className="config-panel"><div className="section-heading"><div><div className="eyebrow">MACHINE CONFIGURATION</div><h3>{editingId ? "कंप्यूटर की सेटिंग बदलें" : "कंप्यूटर की सेटिंग चुनें"}</h3></div><button className="icon-button" onClick={() => { setShowForm(false); setEditingId(null); }}>×</button></div>
             <div className="config-grid">
               <label>कंप्यूटर का नाम<input value={name} onChange={e => setName(e.target.value)} maxLength={60} /></label>
