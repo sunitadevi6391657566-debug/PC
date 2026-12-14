@@ -18,7 +18,8 @@ Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented i
 - [~] Main file manager interface (folder management is live in source; file operations await storage)
 - [x] Create folders, including nested folders
 - [x] List folders and navigate folder hierarchy
-- [x] List registered file metadata from the authenticated account\n- [ ] List actual stored files after storage adapter is connected
+- [x] List registered file metadata from the authenticated account
+- [ ] List actual stored files after storage adapter is connected
 - [ ] Open/download files
 - [ ] Upload files
 - [x] Rename folders
@@ -27,8 +28,10 @@ Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented i
 - [ ] Search/filter files
 - [ ] File size and storage usage
 - [x] Per-account ownership checks for folder APIs
-- [x] File metadata is scoped to the authenticated account\n- [ ] Secure file permissions/ownership for stored objects
-- [x] Provider-neutral file metadata schema and authenticated inventory API\n- [ ] Persistent storage adapter
+- [x] File metadata is scoped to the authenticated account
+- [ ] Secure file permissions/ownership for stored objects
+- [x] Provider-neutral file metadata schema and authenticated inventory API
+- [ ] Persistent storage adapter
 - [ ] Real file transfer endpoints
 
 ## 3. Cloud workspace controls
