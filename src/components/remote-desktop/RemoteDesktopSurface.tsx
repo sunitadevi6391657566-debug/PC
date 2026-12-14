@@ -18,9 +18,11 @@ type Props = {
   stream?: MediaStream | null;
   onInput: (input: RemoteDesktopInput) => void;
   onDisconnect: () => void;
+  onReconnect?: () => void;
+  reconnecting?: boolean;
 };
 
-export default function RemoteDesktopSurface({ title, connected, stream = null, onInput, onDisconnect }: Props) {
+export default function RemoteDesktopSurface({ title, connected, stream = null, onInput, onDisconnect, onReconnect, reconnecting = false }: Props) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
@@ -189,6 +191,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
           <button type="button" onClick={() => setAudioEnabled(value => !value)} disabled={!stream} aria-pressed={audioEnabled}>{audioEnabled ? "आवाज़ बंद" : "आवाज़ चालू"}</button>
           <button type="button" onClick={togglePictureInPicture} disabled={!stream || !("pictureInPictureEnabled" in document) || !document.pictureInPictureEnabled} aria-pressed={pictureInPicture}>{pictureInPicture ? "फ्लोटिंग वीडियो बंद" : "फ्लोटिंग वीडियो"}</button>
           <button type="button" onClick={toggleFullscreen}>{fullScreen ? "फुल स्क्रीन बंद" : "फुल स्क्रीन"}</button>
+          {!connected && onReconnect && <button type="button" onClick={onReconnect} disabled={reconnecting}>{reconnecting ? "दोबारा जोड़ रहे हैं…" : "फिर से कनेक्ट करें"}</button>}
           <button type="button" onClick={() => { releaseHeldKeys(); onDisconnect(); }}>बंद करें</button>
         </div>
       </header>
