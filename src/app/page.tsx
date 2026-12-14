@@ -159,6 +159,7 @@ export default function Home() {
   }
 
   async function logout() {
+    if (remoteMachine) await disconnectRemoteDesktop();
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null); setMachines([]); setSessions([]); setMessage("आप लॉग आउट हो गए हैं।");
   }
@@ -236,9 +237,9 @@ export default function Home() {
         }).catch(() => undefined);
         throw new Error("इस गेटवे का WebSocket डेस्कटॉप ट्रांसपोर्ट अभी इस ब्राउज़र में एकीकृत नहीं है। कोई नकली स्क्रीन नहीं दिखाई जाएगी।");
       }
+      remoteSessionId.current = session.sessionId;
       const machine = machines.find(item => item.id === id);
       if (!machine) throw new Error("कंप्यूटर की जानकारी उपलब्ध नहीं है।");
-      remoteSessionId.current = session.sessionId;
       setRemoteMachine({ id, name: machine.name });
       setRemoteStream(null);
       setRemoteConnected(false);
