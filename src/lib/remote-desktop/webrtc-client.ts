@@ -19,6 +19,15 @@ export type RemoteDesktopSignalExchange = (
   request: RemoteDesktopSignalRequest
 ) => Promise<RemoteDesktopSignalResponse>;
 
+export type RemoteDesktopInputMessage = {
+  type: "pointer" | "key";
+  action: "down" | "up" | "move";
+  x?: number;
+  y?: number;
+  button?: number;
+  key?: string;
+};
+
 export type RemoteDesktopWebRTCOptions = {
   exchangeSignal: RemoteDesktopSignalExchange;
   iceServers?: RTCIceServer[];
@@ -104,11 +113,17 @@ export class RemoteDesktopWebRTCClient {
     }
   }
 
-  sendInput(input: unknown): boolean {
-    if (
-      this.closed ||
-      this.inputChannel.readyState !== "open"
-    ) return false;
+  sendInput(input: RemoteDesktopInputMessage): boolean {
+    if (this.closed || this.inputChannel.readyState !== "open") return false;
+    if (input.type === "pointer") {
+      if (typeof input.x !== "number" || typeof input.y !== "number" ||
+          !Number.isFinite(input.x) || !Number.isFinite(input.y) ||
+          input.x < 0 || input.x > 1 || input.y < 0 || input.y > 1 ||
+          !["down", "up", "move"].includes(input.action)) return false;
+    } else if (typeof input.key !== "string" || input.key.length < 1 || input.key.length > 64 ||
+               !["down", "up"].includes(input.action)) {
+      return false;
+    }
 
     try {
       this.inputChannel.send(JSON.stringify(input));
