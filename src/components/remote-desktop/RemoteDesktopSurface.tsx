@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { PointerEvent } from "react";
 
 export type RemoteDesktopInput = {
   type: "pointer" | "key";
@@ -49,7 +50,7 @@ export default function RemoteDesktopSurface({ title, connected, onInput, onDisc
     };
   }, [connected, onInput]);
 
-  function sendPointer(event: React.PointerEvent<HTMLDivElement>, action: string) {
+  function sendPointer(event: PointerEvent<HTMLDivElement>, action: string) {
     if (!connected) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
