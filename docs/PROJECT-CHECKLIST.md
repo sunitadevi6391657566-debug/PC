@@ -28,8 +28,10 @@ Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented i
 - [x] Move registered file metadata between owned folders and the root folder
 - [x] Delete registered file metadata with explicit metadata-only behavior
 - [ ] Copy/move physical files and folders
-- [ ] Search/filter files
-- [ ] File size and storage usage
+- [x] Search file names within the current folder (authenticated, bounded query)
+- [x] Filter registered files by MIME category
+- [x] Show account-wide registered file count and metadata-size total
+- [ ] File size and storage usage from actual stored objects
 - [x] Per-account ownership checks for folder APIs
 - [x] File metadata is scoped to the authenticated account
 - [ ] Secure file permissions/ownership for stored objects
@@ -94,4 +96,7 @@ Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented i
 - [ ] Launch checks
 
 ## Current implementation note
-The workspace folder and file-metadata features are implemented in the application source and use PostgreSQL via Prisma. Before they can be used in a deployed environment, the operator must apply the updated Prisma schema to the configured database. File rename and move update only the database metadata. Delete removes only the database metadata record; it does not claim to delete a physical object. File bytes are not stored or transferred yet: no sample files or fake upload/download success are shown. A real persistent storage adapter and transfer endpoints are still required.
+The workspace folder and file-metadata features are implemented in the application source and use PostgreSQL via Prisma. File search and MIME-category filtering run against the authenticated user's current folder. The file-count and byte-total summary aggregates only metadata rows for the authenticated account; it is not a measure of physical cloud storage. Before deployment, the operator must apply the updated Prisma schema to the configured database. File rename and move update only database metadata. Delete removes only the database metadata record; it does not claim to delete a physical object. File bytes are not stored or transferred yet: no sample files or fake upload/download success are shown. A real persistent storage adapter and transfer endpoints are still required.
+
+## Validation status
+No automated build, lint, or integration test has been run for the latest source changes. GitHub Actions did not report a workflow run for the preceding file-manager commit. Source implementation checkmarks must not be interpreted as production verification.
