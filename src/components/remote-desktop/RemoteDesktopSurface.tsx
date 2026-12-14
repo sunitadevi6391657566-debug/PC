@@ -28,6 +28,8 @@ type Props = {
 export default function RemoteDesktopSurface({ title, connected, stream = null, onInput, onDisconnect }: Props) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
+  const [heldModifiers, setHeldModifiers] = useState<string[]>([]);
   const activePointerRef = useRef<number | null>(null);
   const [fit, setFit] = useState(true);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -97,7 +99,26 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
           <p>यह सतह केवल गेटवे से मिली वास्तविक स्क्रीन स्ट्रीम दिखाएगी। बिना गेटवे के कोई नकली डेस्कटॉप नहीं दिखाया जाता।</p>
         </div>}
       </div>
-      {keyboardOpen && <div className="remote-keyboard-help"><span>कंप्यूटर कीबोर्ड इस्तेमाल करने के लिए स्क्रीन पर टैप करें और टाइप करें।</span><button type="button" onClick={() => surfaceRef.current?.focus()}>स्क्रीन फोकस करें</button></div>}
+      {keyboardOpen && <div className="remote-keyboard-help">
+        <label className="remote-mobile-typing" htmlFor="remote-mobile-keyboard">मोबाइल कीबोर्ड से टाइप करें
+          <input ref={mobileInputRef} id="remote-mobile-keyboard" type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="यहाँ टैप करके टाइप करें…"
+            onKeyDown={event => { event.preventDefault(); if (event.nativeEvent.isComposing) return; for (const modifier of heldModifiers) onInput({ type: "key", action: "down", key: modifier }); onInput({ type: "key", action: "down", key: event.key }); }}
+            onKeyUp={event => { event.preventDefault(); onInput({ type: "key", action: "up", key: event.key }); for (const modifier of heldModifiers) onInput({ type: "key", action: "up", key: modifier }); }}
+          />
+        </label>
+        <div className="remote-virtual-keys" aria-label="अतिरिक्त कंप्यूटर कुंजियाँ">
+          {["Escape", "Tab", "Control", "Alt", "Meta", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight", "Home", "End", "PageUp", "PageDown", "Insert", "Delete", "Enter", "Backspace"].map(key => {
+            const modifier = ["Control", "Alt", "Meta"].includes(key);
+            const held = heldModifiers.includes(key);
+            return <button key={key} type="button" className={held ? "held" : ""} aria-pressed={modifier ? held : undefined} onClick={() => {
+              if (modifier) { setHeldModifiers(current => current.includes(key) ? current.filter(item => item !== key) : [...current, key]); return; }
+              onInput({ type: "key", action: "down", key }); onInput({ type: "key", action: "up", key });
+            }}>{key.replace("Arrow", "")}</button>;
+          })}
+          <button type="button" onClick={() => mobileInputRef.current?.focus()}>कीबोर्ड खोलें</button>
+        </div>
+        <p>कुंजियाँ तभी दूरस्थ कंप्यूटर तक जाएँगी जब WebRTC इनपुट चैनल खुला हो।</p>
+      </div>}
       <p className="remote-footnote">माउस और कीबोर्ड इनपुट WebRTC डेटा चैनल से भेजे जाते हैं। गेटवे तथा दूरस्थ मशीन को इन संदेशों का समर्थन करना आवश्यक है।</p>
     </section>
   );
