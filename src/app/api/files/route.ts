@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
     if (!folder) return NextResponse.json({ error: "यह फ़ोल्डर उपलब्ध नहीं है।" }, { status: 404 });
   }
 
-  const where = {
+  const where: Prisma.WorkspaceFileWhereInput = {
     userId: user.id,
     folderId: folderId || null,
     ...(search ? { originalName: { contains: search, mode: "insensitive" as const } } : {}),
