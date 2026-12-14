@@ -28,20 +28,24 @@ export default function FileManager() {
   const [fileType, setFileType] = useState("all");
   const [storageSummary, setStorageSummary] = useState<StorageSummary | null>(null);
   const [matchingCount, setMatchingCount] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [moveTargets, setMoveTargets] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const current = crumbs[crumbs.length - 1];
 
-  const load = useCallback(async (parentId: string | null, search: string, type: string) => {
-    setLoading(true);
+  const load = useCallback(async (parentId: string | null, search: string, type: string, append = false, offset = 0) => {
+    if (append) setLoadingMore(true);
+    else setLoading(true);
     try {
       const folderQuery = parentId ? "?parentId=" + encodeURIComponent(parentId) : "";
       const fileParams = new URLSearchParams();
       if (parentId) fileParams.set("folderId", parentId);
       if (search) fileParams.set("q", search);
       if (type !== "all") fileParams.set("type", type);
+      if (offset > 0) fileParams.set("offset", String(offset));
       const fileQuery = fileParams.toString() ? "?" + fileParams.toString() : "";
       const [folderResponse, fileResponse] = await Promise.all([
         fetch("/api/files/folders" + folderQuery, { cache: "no-store" }),
@@ -51,17 +55,22 @@ export default function FileManager() {
       if (!folderResponse.ok) throw new Error(folderData.error || "फ़ोल्डर सूची नहीं खुल सकी।");
       if (!fileResponse.ok) throw new Error(fileData.error || "फ़ाइल सूची नहीं खुल सकी।");
       setFolders(Array.isArray(folderData.folders) ? folderData.folders : []);
-      setFiles(Array.isArray(fileData.files) ? fileData.files : []);
+      const nextFiles = Array.isArray(fileData.files) ? fileData.files : [];
+      setFiles(previous => append ? [...previous, ...nextFiles] : nextFiles);
       setStorageSummary(fileData.storage ? {
         fileCount: Number(fileData.storage.fileCount || 0),
         totalBytes: String(fileData.storage.totalBytes || "0"),
         metadataOnly: Boolean(fileData.storage.metadataOnly),
       } : null);
       setMatchingCount(Number(fileData.pagination?.matchingCount || 0));
+      setHasMore(Boolean(fileData.pagination?.hasMore));
       setMessage(fileData.storage?.message || folderData.storage?.message || "");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "सूची नहीं खुल सकी।");
-    } finally { setLoading(false); }
+    } finally {
+      if (append) setLoadingMore(false);
+      else setLoading(false);
+    }
   }, []);
 
   useEffect(() => { void load(null, "", "all"); }, [load]);
@@ -205,7 +214,7 @@ export default function FileManager() {
         }}>साफ़ करें</button>}
       </form>
       {message && <p className="file-manager-note" aria-live="polite">{message}</p>}
-      {!loading && <p className="file-manager-result-count">इस फ़ोल्डर में {matchingCount} मिलती हुई फ़ाइलें</p>}
+      {!loading && <p className="file-manager-result-count">इस फ़ोल्डर में {matchingCount} मिलती हुई फ़ाइलें · {files.length} दिखाई गईं</p>}
       {loading ? <div className="file-empty-state">फ़ोल्डर और फ़ाइलें लोड हो रही हैं…</div> : folders.length === 0 && files.length === 0 ?
         <div className="file-empty-state"><b>{activeSearch || fileType !== "all" ? "कोई मिलती हुई फ़ाइल नहीं मिली" : "यह फ़ोल्डर अभी खाली है"}</b><span>ऊपर से नया फ़ोल्डर बनाएँ। वास्तविक फ़ाइल अपलोड/डाउनलोड storage provider जुड़ने के बाद सक्रिय होगा।</span></div> :
         <div className="file-folder-list">
@@ -231,6 +240,7 @@ export default function FileManager() {
             </div>
           </article>)}
         </div>}
+      {!loading && hasMore && <button type="button" className="button ghost small file-load-more" onClick={() => void load(current.id, activeSearch, fileType, true, files.length)} disabled={loadingMore || busy}>{loadingMore ? "और फ़ाइलें लोड हो रही हैं…" : "और फ़ाइलें लोड करें"}</button>}
       <div className="file-storage-status"><span className="file-status-dot" /> फ़ोल्डर/मेटाडेटा डेटाबेस · वास्तविक फ़ाइल स्टोरेज अभी कॉन्फ़िगर नहीं</div>
     </section>
   );
