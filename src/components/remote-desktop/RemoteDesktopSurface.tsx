@@ -25,7 +25,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
   const videoRef = useRef<HTMLVideoElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
   const heldKeysRef = useRef<Set<string>>(new Set());
-  const activePointerRef = useRef<number | null>(null);
+  const activePointerRef = useRef<{ id: number; x: number; y: number; button: number } | null>(null);
   const [heldModifiers, setHeldModifiers] = useState<string[]>([]);
   const [fit, setFit] = useState(true);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -38,8 +38,9 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
     for (const key of heldKeysRef.current) onInput({ type: "key", action: "up", key });
     heldKeysRef.current.clear();
     setHeldModifiers([]);
-    if (activePointerRef.current !== null) {
-      onInput({ type: "pointer", action: "up", x: 0, y: 0, button: 0 });
+    const activePointer = activePointerRef.current;
+    if (activePointer) {
+      onInput({ type: "pointer", action: "up", x: activePointer.x, y: activePointer.y, button: activePointer.button });
       activePointerRef.current = null;
     }
   }
@@ -137,10 +138,23 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
 
   function sendPointer(event: PointerEvent<HTMLDivElement>, action: "down" | "up" | "move") {
     if (!connected) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-    onInput({ type: "pointer", action, x, y, button: event.button >= 0 ? event.button : 0 });
+    const video = videoRef.current;
+    const target = video && video.videoWidth > 0 && video.videoHeight > 0 ? video : event.currentTarget;
+    const rect = target.getBoundingClientRect();
+    const videoRatio = video && video.videoWidth > 0 && video.videoHeight > 0
+      ? video.videoWidth / video.videoHeight
+      : rect.width / Math.max(1, rect.height);
+    const boxRatio = rect.width / Math.max(1, rect.height);
+    const contentWidth = boxRatio > videoRatio ? rect.height * videoRatio : rect.width;
+    const contentHeight = boxRatio > videoRatio ? rect.height : rect.width / videoRatio;
+    const offsetX = (rect.width - contentWidth) / 2;
+    const offsetY = (rect.height - contentHeight) / 2;
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left - offsetX) / Math.max(1, contentWidth)));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top - offsetY) / Math.max(1, contentHeight)));
+    const active = activePointerRef.current;
+    const button = event.button >= 0 ? event.button : active?.button ?? 0;
+    if (active) activePointerRef.current = { ...active, x, y, button };
+    onInput({ type: "pointer", action, x, y, button });
   }
 
   async function togglePictureInPicture() {
@@ -184,10 +198,10 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
         tabIndex={0}
         role="application"
         aria-label="रिमोट कंप्यूटर स्क्रीन"
-        onPointerDown={event => { event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); activePointerRef.current = event.pointerId; sendPointer(event, "down"); }}
-        onPointerMove={event => { if (activePointerRef.current === event.pointerId) sendPointer(event, "move"); }}
-        onPointerUp={event => { if (activePointerRef.current === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; } }}
-        onPointerCancel={event => { if (activePointerRef.current === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; } }}
+        onPointerDown={event => { event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); activePointerRef.current = { id: event.pointerId, x: 0, y: 0, button: event.button >= 0 ? event.button : 0 }; sendPointer(event, "down"); }}
+        onPointerMove={event => { if (activePointerRef.current?.id === event.pointerId) sendPointer(event, "move"); }}
+        onPointerUp={event => { if (activePointerRef.current?.id === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; } }}
+        onPointerCancel={event => { if (activePointerRef.current?.id === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; } }}
         onContextMenu={event => event.preventDefault()}
       >
         {stream ? <video ref={videoRef} className="remote-video" autoPlay playsInline muted={!audioEnabled} aria-label="वास्तविक रिमोट डेस्कटॉप स्ट्रीम" /> : <div className="remote-placeholder">
