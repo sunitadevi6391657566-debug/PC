@@ -12,6 +12,8 @@ CloudLink PC is being built as a browser-accessible cloud computing workspace. T
 - PostgreSQL data model using Prisma for users, sessions, virtual machine configurations, and metered usage.
 - Authenticated machine configuration API. Configurations are saved as drafts until a real compute provider is integrated.
 - Machine start/stop endpoints fail safely when no real provider adapter is available.
+- Remote desktop gateway contract defines short-lived, machine-scoped browser sessions; the connect endpoint checks ownership and machine readiness and fails closed until a reviewed gateway adapter is configured.
+- Machine cards include a desktop-launch control that is enabled only for READY or CONNECTED machine states.
 - Usage API displays only recorded provider measurements; it does not invent prices or resource usage.
 - Provider adapter contract defines the real operations required for provisioning, status, stop, termination, and metering.
 - Health endpoint explicitly distinguishes application health from a running cloud computer.
@@ -50,7 +52,8 @@ No billable infrastructure should be created without the owner's explicit approv
 - Add rate limiting and abuse protection to authentication and public endpoints.
 - Add CSRF/origin protections appropriate to the final deployment topology.
 - Implement and security-review a real provider adapter and per-tenant isolation.
-- Implement a hardened remote desktop gateway with short-lived access credentials.
+- Implement a hardened remote desktop gateway with short-lived, single-purpose access credentials, session revocation, origin restrictions, and clipboard/file-transfer controls.
+- Connect the browser UI to the gateway using a supported WebRTC or WebSocket transport, with keyboard, pointer, resize, reconnect, and mobile touch handling.
 - Implement provider-sourced metering, pricing, payment reconciliation, refunds, and invoices before charging users.
 - Run dependency, type, build, penetration, and disaster-recovery tests.
 
