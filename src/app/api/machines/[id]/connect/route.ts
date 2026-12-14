@@ -34,7 +34,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       machineId: machine.id,
       ownerId: user.id,
       providerRef: machine.providerRef,
-      expiresInSeconds: 60
+      expiresInSeconds: 3600
     });
 
     return NextResponse.json({
