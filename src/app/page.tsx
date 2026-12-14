@@ -54,6 +54,7 @@ export default function Home() {
   const [remoteMachine, setRemoteMachine] = useState<{ id: string; name: string } | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [remoteConnected, setRemoteConnected] = useState(false);
+  const [remoteSessionExpiresAt, setRemoteSessionExpiresAt] = useState<string | null>(null);
   const remoteClient = useRef<RemoteDesktopWebRTCClient | null>(null);
   const remoteSessionId = useRef<string | null>(null);
 
@@ -227,6 +228,7 @@ export default function Home() {
     setRemoteStream(null);
     setRemoteConnected(false);
     setRemoteMachine(null);
+    setRemoteSessionExpiresAt(null);
     if (machine && sessionId) {
       try {
         const response = await fetch(`/api/machines/${machine.id}/disconnect`, {
@@ -271,6 +273,7 @@ export default function Home() {
         throw new Error("इस गेटवे का WebSocket डेस्कटॉप ट्रांसपोर्ट अभी इस ब्राउज़र में एकीकृत नहीं है। कोई नकली स्क्रीन नहीं दिखाई जाएगी।");
       }
       remoteSessionId.current = session.sessionId;
+      setRemoteSessionExpiresAt(session.expiresAt);
       const machine = machines.find(item => item.id === id);
       if (!machine) throw new Error("कंप्यूटर की जानकारी उपलब्ध नहीं है।");
       setRemoteMachine({ id, name: machine.name });
@@ -299,6 +302,7 @@ export default function Home() {
       setRemoteMachine(null);
       setRemoteStream(null);
       setRemoteConnected(false);
+      setRemoteSessionExpiresAt(null);
       if (sessionId) {
         await fetch(`/api/machines/${id}/disconnect`, {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -315,6 +319,22 @@ export default function Home() {
     remoteClient.current?.close();
     remoteClient.current = null;
   }, []);
+
+  useEffect(() => {
+    if (!remoteSessionExpiresAt) return;
+    const remaining = Date.parse(remoteSessionExpiresAt) - Date.now();
+    const expireSession = () => {
+      void disconnectRemoteDesktop().finally(() => {
+        setMessage("रिमोट डेस्कटॉप सत्र की समय-सीमा पूरी हो गई। सुरक्षा के लिए कनेक्शन बंद किया गया है। फिर से कनेक्ट करके नया सत्र लें।");
+      });
+    };
+    if (!Number.isFinite(remaining) || remaining <= 0) {
+      expireSession();
+      return;
+    }
+    const timer = window.setTimeout(expireSession, remaining);
+    return () => window.clearTimeout(timer);
+  }, [remoteSessionExpiresAt]);
 
   const normalizedMachineSearch = machineSearch.trim().toLocaleLowerCase();
   const visibleMachines = machines
