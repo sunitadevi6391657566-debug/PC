@@ -249,6 +249,7 @@ export default function Home() {
     setBusy(true);
     setMessage("");
     try {
+      if (remoteClient.current || remoteSessionId.current) await disconnectRemoteDesktop();
       const res = await fetch(`/api/machines/${id}/connect`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "वास्तविक रिमोट सत्र नहीं बन सका।");
@@ -257,6 +258,11 @@ export default function Home() {
         protocol: "WEBRTC" | "WEBSOCKET"; expiresAt: string; iceServers?: RTCIceServer[];
       } | undefined;
       if (!session) throw new Error("गेटवे ने वैध सत्र विवरण नहीं लौटाया।");
+      const expiryTime = Date.parse(session.expiresAt);
+      if (!Number.isFinite(expiryTime) || expiryTime <= Date.now()) {
+        await fetch(`/api/machines/${id}/disconnect`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: session.sessionId }) }).catch(() => undefined);
+        throw new Error("गेटवे सत्र की समय-सीमा गलत या समाप्त है। कृपया फिर प्रयास करें।");
+      }
       if (session.protocol !== "WEBRTC") {
         await fetch(`/api/machines/${id}/disconnect`, {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -371,6 +377,8 @@ export default function Home() {
             stream={remoteStream}
             onInput={handleRemoteInput}
             onDisconnect={disconnectRemoteDesktop}
+            onReconnect={() => connectMachine(remoteMachine.id)}
+            reconnecting={busy}
           />}
           <section className="account-panel">
             <div className="security-heading"><div><div className="eyebrow">ACCOUNT PROFILE</div><h3>प्रोफाइल और पासवर्ड</h3><p>अपना नाम अपडेट करें और जरूरत पड़ने पर पासवर्ड बदलें।</p></div></div>
