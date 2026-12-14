@@ -24,7 +24,10 @@ Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented i
 - [ ] Upload files
 - [x] Rename folders
 - [x] Delete empty folders safely
-- [ ] Copy/move files and folders
+- [x] Rename registered file metadata
+- [x] Move registered file metadata between owned folders and the root folder
+- [x] Delete registered file metadata with explicit metadata-only behavior
+- [ ] Copy/move physical files and folders
 - [ ] Search/filter files
 - [ ] File size and storage usage
 - [x] Per-account ownership checks for folder APIs
@@ -91,4 +94,4 @@ Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented i
 - [ ] Launch checks
 
 ## Current implementation note
-The workspace folder feature is implemented in the application source and uses PostgreSQL via Prisma. Before it can be used in a deployed environment, the operator must apply the updated Prisma schema to the configured database. File metadata is now modeled separately from file bytes and the authenticated inventory API lists only metadata owned by the signed-in account. File bytes are not stored yet: no sample files or fake upload/download success are shown. A real persistent storage adapter and transfer endpoints are still required.
+The workspace folder and file-metadata features are implemented in the application source and use PostgreSQL via Prisma. Before they can be used in a deployed environment, the operator must apply the updated Prisma schema to the configured database. File rename and move update only the database metadata. Delete removes only the database metadata record; it does not claim to delete a physical object. File bytes are not stored or transferred yet: no sample files or fake upload/download success are shown. A real persistent storage adapter and transfer endpoints are still required.
