@@ -13,6 +13,8 @@ export type RemoteDesktopSession = {
   protocol: RemoteDesktopProtocol;
   expiresAt: Date;
   sessionId: string;
+  /** Short-lived ICE/TURN credentials scoped to this remote session. */
+  iceServers?: RTCIceServer[];
 };
 
 export interface RemoteDesktopGateway {
