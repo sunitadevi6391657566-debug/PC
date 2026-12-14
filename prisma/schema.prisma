@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MachineStatus {
+  DRAFT
+  QUEUED
+  PROVISIONING
+  STARTING
+  READY
+  CONNECTED
+  STOPPING
+  STOPPED
+  FAILED
+}
+
+enum OperatingSystem {
+  UBUNTU
+  DEBIAN
+  WINDOWS
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  displayName  String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  machines     Machine[]
+  sessions     UserSession[]
+}
+
+model UserSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Machine {
+  id          String          @id @default(cuid())
+  name        String
+  operatingSystem OperatingSystem
+  cpuCores    Int
+  memoryGb    Int
+  storageGb   Int
+  gpuClass    String?
+  status      MachineStatus   @default(DRAFT)
+  provider    String?
+  providerRef String?
+  region      String?
+  lastError   String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usage       UsageRecord[]
+
+  @@index([userId, createdAt])
+}
+
+model UsageRecord {
+  id             String   @id @default(cuid())
+  machineId      String
+  measuredAt     DateTime @default(now())
+  cpuSeconds     Int      @default(0)
+  gpuSeconds     Int      @default(0)
+  storageGbHours Float    @default(0)
+  amountMinor    Int      @default(0)
+  currency       String   @default("INR")
+  source         String
+  machine        Machine  @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@index([machineId, measuredAt])
+}
