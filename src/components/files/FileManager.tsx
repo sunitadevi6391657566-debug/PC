@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 type Folder = { id: string; name: string; parentId: string | null; createdAt: string; updatedAt: string; _count?: { children: number } };
 type Crumb = { id: string | null; name: string };
 type WorkspaceFile = { id: string; originalName: string; mimeType: string; sizeBytes: string; createdAt: string };
+type StorageSummary = { fileCount: number; totalBytes: string; metadataOnly: boolean };
 
 function formatBytes(value: string) {
   const bytes = Number(value);
@@ -22,17 +23,26 @@ export default function FileManager() {
   const [files, setFiles] = useState<WorkspaceFile[]>([]);
   const [crumbs, setCrumbs] = useState<Crumb[]>([{ id: null, name: "मेरी फ़ाइलें" }]);
   const [name, setName] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [activeSearch, setActiveSearch] = useState("");
+  const [fileType, setFileType] = useState("all");
+  const [storageSummary, setStorageSummary] = useState<StorageSummary | null>(null);
+  const [matchingCount, setMatchingCount] = useState(0);
   const [moveTargets, setMoveTargets] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const current = crumbs[crumbs.length - 1];
 
-  const load = useCallback(async (parentId: string | null) => {
+  const load = useCallback(async (parentId: string | null, search = activeSearch, type = fileType) => {
     setLoading(true);
     try {
       const folderQuery = parentId ? "?parentId=" + encodeURIComponent(parentId) : "";
-      const fileQuery = parentId ? "?folderId=" + encodeURIComponent(parentId) : "";
+      const fileParams = new URLSearchParams();
+      if (parentId) fileParams.set("folderId", parentId);
+      if (search) fileParams.set("q", search);
+      if (type !== "all") fileParams.set("type", type);
+      const fileQuery = fileParams.toString() ? "?" + fileParams.toString() : "";
       const [folderResponse, fileResponse] = await Promise.all([
         fetch("/api/files/folders" + folderQuery, { cache: "no-store" }),
         fetch("/api/files" + fileQuery, { cache: "no-store" }),
@@ -42,11 +52,17 @@ export default function FileManager() {
       if (!fileResponse.ok) throw new Error(fileData.error || "फ़ाइल सूची नहीं खुल सकी।");
       setFolders(Array.isArray(folderData.folders) ? folderData.folders : []);
       setFiles(Array.isArray(fileData.files) ? fileData.files : []);
+      setStorageSummary(fileData.storage ? {
+        fileCount: Number(fileData.storage.fileCount || 0),
+        totalBytes: String(fileData.storage.totalBytes || "0"),
+        metadataOnly: Boolean(fileData.storage.metadataOnly),
+      } : null);
+      setMatchingCount(Number(fileData.pagination?.matchingCount || 0));
       setMessage(fileData.storage?.message || folderData.storage?.message || "");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "सूची नहीं खुल सकी।");
     } finally { setLoading(false); }
-  }, []);
+  }, [activeSearch, fileType]);
 
   useEffect(() => { void load(null); }, [load]);
 
@@ -132,6 +148,18 @@ export default function FileManager() {
     finally { setBusy(false); }
   }
 
+  function applySearch(event: React.FormEvent) {
+    event.preventDefault();
+    const nextSearch = searchInput.trim().slice(0, 100);
+    setActiveSearch(nextSearch);
+    void load(current.id, nextSearch, fileType);
+  }
+
+  function changeType(nextType: string) {
+    setFileType(nextType);
+    void load(current.id, activeSearch, nextType);
+  }
+
   function openFolder(folder: Folder) {
     setCrumbs(previous => [...previous, { id: folder.id, name: folder.name }]);
     void load(folder.id);
@@ -149,6 +177,11 @@ export default function FileManager() {
         <div><div className="eyebrow">CLOUD WORKSPACE STORAGE</div><h3>फ़ाइल मैनेजर</h3><p>अपने क्लाउड वर्कस्पेस के फ़ोल्डर और दर्ज फ़ाइलें व्यवस्थित करें।</p></div>
         <span className="session-count">सुरक्षित खाता</span>
       </div>
+      {storageSummary && <div className="file-storage-summary" aria-label="दर्ज फ़ाइल मेटाडेटा का सारांश">
+        <div><b>{storageSummary.fileCount}</b><span>दर्ज फ़ाइल रिकॉर्ड</span></div>
+        <div><b>{formatBytes(storageSummary.totalBytes)}</b><span>दर्ज कुल आकार</span></div>
+        <small>यह डेटाबेस मेटाडेटा का योग है, वास्तविक क्लाउड स्टोरेज उपयोग नहीं।</small>
+      </div>}
       <nav className="file-breadcrumbs" aria-label="फ़ोल्डर पथ">
         {crumbs.map((crumb, index) => <span key={crumb.id || "root"}>
           {index > 0 && <span className="file-crumb-separator">/</span>}
@@ -160,9 +193,21 @@ export default function FileManager() {
         <input id="new-workspace-folder" value={name} onChange={event => setName(event.target.value)} maxLength={80} placeholder="जैसे Documents" disabled={busy} />
         <button className="button primary small" type="submit" disabled={busy || !name.trim()}>फ़ोल्डर बनाएँ</button>
       </form>
+      <form className="file-create-form file-search-form" onSubmit={applySearch}>
+        <label htmlFor="workspace-file-search">फ़ाइल खोजें</label>
+        <input id="workspace-file-search" value={searchInput} onChange={event => setSearchInput(event.target.value)} maxLength={100} placeholder="फ़ाइल के नाम से खोजें" disabled={busy} />
+        <select aria-label="फ़ाइल प्रकार फ़िल्टर" value={fileType} onChange={event => changeType(event.target.value)} disabled={busy}>
+          <option value="all">सभी प्रकार</option><option value="image">तस्वीरें</option><option value="video">वीडियो</option><option value="audio">ऑडियो</option><option value="document">दस्तावेज़</option><option value="other">अन्य</option>
+        </select>
+        <button className="button primary small" type="submit" disabled={busy}>खोजें</button>
+        {(activeSearch || fileType !== "all") && <button className="button ghost small" type="button" disabled={busy} onClick={() => {
+          setSearchInput(""); setActiveSearch(""); setFileType("all"); void load(current.id, "", "all");
+        }}>साफ़ करें</button>}
+      </form>
       {message && <p className="file-manager-note" aria-live="polite">{message}</p>}
+      {!loading && <p className="file-manager-result-count">इस फ़ोल्डर में {matchingCount} मिलती हुई फ़ाइलें</p>}
       {loading ? <div className="file-empty-state">फ़ोल्डर और फ़ाइलें लोड हो रही हैं…</div> : folders.length === 0 && files.length === 0 ?
-        <div className="file-empty-state"><b>यह फ़ोल्डर अभी खाली है</b><span>ऊपर से नया फ़ोल्डर बनाएँ। वास्तविक फ़ाइल अपलोड/डाउनलोड storage provider जुड़ने के बाद सक्रिय होगा।</span></div> :
+        <div className="file-empty-state"><b>{activeSearch || fileType !== "all" ? "कोई मिलती हुई फ़ाइल नहीं मिली" : "यह फ़ोल्डर अभी खाली है"}</b><span>ऊपर से नया फ़ोल्डर बनाएँ। वास्तविक फ़ाइल अपलोड/डाउनलोड storage provider जुड़ने के बाद सक्रिय होगा।</span></div> :
         <div className="file-folder-list">
           {folders.map(folder => <article className="file-folder-item" key={folder.id}>
             <button type="button" className="file-folder-open" onClick={() => openFolder(folder)} disabled={busy}><span className="file-folder-icon">▰</span><span><b>{folder.name}</b><small>{folder._count?.children ? folder._count.children + " अंदरूनी फ़ोल्डर" : "फ़ोल्डर"}</small></span></button>
