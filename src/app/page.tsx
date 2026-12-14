@@ -14,7 +14,13 @@ const statusText: Record<string, string> = {
 
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
-  const [machines, setMachines] = useState<Machine[]>([]);\n  const [sessions, setSessions] = useState<AccountSession[]>([]);\n  const [securityBusy, setSecurityBusy] = useState(false);
+  const [machines, setMachines] = useState<Machine[]>([]);
+  const [sessions, setSessions] = useState<AccountSession[]>([]);
+  const [securityBusy, setSecurityBusy] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [accountBusy, setAccountBusy] = useState(false);
   const [mode, setMode] = useState<"login" | "register">("register");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -43,6 +49,42 @@ export default function Home() {
     if (res.ok) { const data = await res.json(); setSessions(data.sessions); }
   }
 
+  async function saveProfile() {
+    setAccountBusy(true);
+    try {
+      const res = await fetch("/api/account/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName: profileName })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "प्रोफाइल अपडेट नहीं हुई।");
+      setUser(data.user);
+      setMessage(data.message);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "नेटवर्क त्रुटि।");
+    } finally { setAccountBusy(false); }
+  }
+
+  async function changePassword() {
+    setAccountBusy(true);
+    try {
+      const res = await fetch("/api/account/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "पासवर्ड नहीं बदला जा सका।");
+      setCurrentPassword("");
+      setNewPassword("");
+      setMessage(data.message);
+      await loadSessions();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "नेटवर्क त्रुटि।");
+    } finally { setAccountBusy(false); }
+  }
+
   async function revokeOtherSessions() {
     setSecurityBusy(true);
     setMessage("");
@@ -60,8 +102,14 @@ export default function Home() {
   }
 
   useEffect(() => {
-    if (user) { loadMachines(); loadSessions(); }
-    else setSessions([]);
+    if (user) {
+      setProfileName(user.displayName);
+      loadMachines();
+      loadSessions();
+    } else {
+      setSessions([]);
+      setProfileName("");
+    }
   }, [user]);
 
   async function submitAuth(form: FormData) {
@@ -148,6 +196,20 @@ export default function Home() {
         <section className="dashboard">
           <div className="section-heading"><div><div className="eyebrow">YOUR CONTROL CENTER</div><h2>नमस्ते, {user.displayName}</h2><p className="subheading">आपका क्लाउड वर्कस्पेस यहाँ से प्रबंधित होगा।</p></div><button className="button primary" onClick={() => setShowForm(v => !v)}>＋ नया कंप्यूटर</button></div>
           <div className="status-banner"><span className="status-icon">i</span><div><b>क्लाउड सर्वर अभी कनेक्ट नहीं है</b><p>आप खाता और कंप्यूटर कॉन्फ़िगरेशन तैयार कर सकते हैं। वास्तविक मशीन शुरू करने की सुविधा सर्वर प्रदाता जुड़ने के बाद उपलब्ध होगी। अभी कोई सर्वर शुल्क नहीं लग रहा है।</p></div><span className="status-pill">SETUP PHASE</span></div>
+          <section className="account-panel">
+            <div className="security-heading"><div><div className="eyebrow">ACCOUNT PROFILE</div><h3>प्रोफाइल और पासवर्ड</h3><p>अपना नाम अपडेट करें और जरूरत पड़ने पर पासवर्ड बदलें।</p></div></div>
+            <form className="account-form" onSubmit={e => { e.preventDefault(); saveProfile(); }}>
+              <label>आपका नाम<input value={profileName} onChange={e => setProfileName(e.target.value)} minLength={2} maxLength={60} required /></label>
+              <label>ईमेल पता<input value={user.email} readOnly /></label>
+              <button className="button secondary small" type="submit" disabled={accountBusy || profileName.trim() === user.displayName}>प्रोफाइल सुरक्षित करें</button>
+            </form>
+            <div className="account-form password-form">
+              <label>वर्तमान पासवर्ड<input type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></label>
+              <label>नया पासवर्ड (कम से कम 10 अक्षर)<input type="password" autoComplete="new-password" minLength={10} maxLength={128} value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label>
+              <button className="button secondary small" onClick={changePassword} disabled={accountBusy || !currentPassword || newPassword.length < 10}>पासवर्ड बदलें</button>
+              <p className="fine-print">पासवर्ड बदलने पर इस डिवाइस का लॉगिन चालू रहेगा और अन्य सभी डिवाइसों से लॉगआउट हो जाएगा।</p>
+            </div>
+          </section>
           <section className="security-panel">
             <div className="security-heading"><div><div className="eyebrow">ACCOUNT SECURITY</div><h3>लॉगिन किए गए डिवाइस</h3><p>यहाँ आपके खाते के सक्रिय लॉगिन सत्र दिखाई देते हैं।</p></div><span className="session-count">{sessions.length} सक्रिय</span></div>
             {sessions.length === 0 ? <p className="fine-print">सत्रों की जानकारी लोड हो रही है या उपलब्ध नहीं है।</p> : <div className="session-list">{sessions.map(session => <div className="session-item" key={session.id}><span className="session-device">▣</span><div className="session-details"><b>{session.current ? "यह वर्तमान डिवाइस है" : "अन्य डिवाइस / ब्राउज़र"}</b><span>लॉगिन: {new Date(session.createdAt).toLocaleString("hi-IN")}</span><span>समाप्ति: {new Date(session.expiresAt).toLocaleString("hi-IN")}</span></div>{session.current && <span className="current-session">वर्तमान</span>}</div>)}</div>}
