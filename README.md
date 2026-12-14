@@ -13,7 +13,7 @@ CloudLink PC is being built as a browser-accessible cloud computing workspace. T
 - Authenticated machine configuration API. Configurations are saved as drafts until a real compute provider is integrated.
 - Machine start/stop endpoints fail safely when no real provider adapter is available.
 - Remote desktop gateway contract defines short-lived, machine-scoped browser sessions; the connect endpoint checks ownership and machine readiness and fails closed until a reviewed gateway adapter is configured.
-- A transport-independent remote desktop surface provides responsive mobile/desktop workspace framing and pointer/keyboard event hooks. It intentionally does not render a fake screen or claim a live session until a real gateway stream is integrated.
+- A transport-independent remote desktop surface provides responsive mobile/desktop workspace framing and pointer/keyboard event hooks, and can render an actual MediaStream supplied by a verified gateway controller. It intentionally does not render a fake screen or claim a live session without a real stream.
 - Machine cards include a desktop-launch control that is enabled only for READY or CONNECTED machine states.
 - Usage API displays only recorded provider measurements; it does not invent prices or resource usage.
 - Provider adapter contract defines the real operations required for provisioning, status, stop, termination, and metering.
