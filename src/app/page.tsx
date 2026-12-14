@@ -56,8 +56,12 @@ export default function Home() {
   const [remoteConnected, setRemoteConnected] = useState(false);
   const [remoteInputReady, setRemoteInputReady] = useState(false);
   const [remoteSessionExpiresAt, setRemoteSessionExpiresAt] = useState<string | null>(null);
+  const [remoteExpiresAt, setRemoteExpiresAt] = useState<string | null>(null);
   const remoteClient = useRef<RemoteDesktopWebRTCClient | null>(null);
   const remoteSessionId = useRef<string | null>(null);
+  const remoteMachineId = useRef<string | null>(null);
+  const remoteExpiryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const remoteConnectAttempt = useRef(0);
 
   async function loadMachines() {
     setMachinesLoading(true);
@@ -220,9 +224,10 @@ export default function Home() {
   }
 
   async function disconnectRemoteDesktop() {
+    remoteConnectAttempt.current += 1;
     const client = remoteClient.current;
     const sessionId = remoteSessionId.current;
-    const machineId = remoteMachine?.id ?? remoteMachineId.current;
+    const machineId = remoteMachineId.current ?? remoteMachine?.id ?? null;
     if (remoteExpiryTimer.current) clearTimeout(remoteExpiryTimer.current);
     remoteExpiryTimer.current = null;
     remoteClient.current = null;
@@ -256,34 +261,53 @@ export default function Home() {
   async function connectMachine(id: string) {
     setBusy(true);
     setMessage("");
+    let attempt = 0;
+    let acquiredSessionId: string | null = null;
     try {
       if (remoteClient.current || remoteSessionId.current) await disconnectRemoteDesktop();
-      const res = await fetch(`/api/machines/${id}/connect`, { method: "POST" });
+      attempt = ++remoteConnectAttempt.current;
+      const res = await fetch(`/api/machines/${id}/connect`, { method: "POST", cache: "no-store" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "वास्तविक रिमोट सत्र नहीं बन सका।");
       const session = data.session as {
         sessionId: string; gatewayUrl: string; accessToken: string;
         protocol: "WEBRTC" | "WEBSOCKET"; expiresAt: string; iceServers?: RTCIceServer[];
       } | undefined;
-      if (!session) throw new Error("गेटवे ने वैध सत्र विवरण नहीं लौटाया।");
+      if (!session || typeof session.sessionId !== "string" || !session.sessionId || typeof session.expiresAt !== "string") {
+        throw new Error("गेटवे ने वैध सत्र विवरण नहीं लौटाया।");
+      }
+      acquiredSessionId = session.sessionId;
+      const revokeAcquiredSession = async () => {
+        await fetch(`/api/machines/${id}/disconnect`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId: session.sessionId }), keepalive: true
+        }).catch(() => undefined);
+      };
+      if (attempt !== remoteConnectAttempt.current) {
+        await revokeAcquiredSession();
+        return;
+      }
       const expiryTime = Date.parse(session.expiresAt);
       if (!Number.isFinite(expiryTime) || expiryTime <= Date.now()) {
-        await fetch(`/api/machines/${id}/disconnect`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: session.sessionId }) }).catch(() => undefined);
+        await revokeAcquiredSession();
+        acquiredSessionId = null;
         throw new Error("गेटवे सत्र की समय-सीमा गलत या समाप्त है। कृपया फिर प्रयास करें।");
       }
       if (session.protocol !== "WEBRTC") {
-        await fetch(`/api/machines/${id}/disconnect`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId: session.sessionId })
-        }).catch(() => undefined);
+        await revokeAcquiredSession();
+        acquiredSessionId = null;
         throw new Error("इस गेटवे का WebSocket डेस्कटॉप ट्रांसपोर्ट अभी इस ब्राउज़र में एकीकृत नहीं है। कोई नकली स्क्रीन नहीं दिखाई जाएगी।");
       }
-      remoteSessionId.current = session.sessionId;
-      setRemoteSessionExpiresAt(session.expiresAt);
       const machine = machines.find(item => item.id === id);
-      if (!machine) throw new Error("कंप्यूटर की जानकारी उपलब्ध नहीं है।");
-      setRemoteMachine({ id, name: machine.name });
+      if (!machine) {
+        await revokeAcquiredSession();
+        acquiredSessionId = null;
+        throw new Error("कंप्यूटर की जानकारी उपलब्ध नहीं है।");
+      }
+      remoteSessionId.current = session.sessionId;
       remoteMachineId.current = id;
+      setRemoteSessionExpiresAt(session.expiresAt);
+      setRemoteMachine({ id, name: machine.name });
       setRemoteExpiresAt(session.expiresAt);
       setRemoteStream(null);
       setRemoteConnected(false);
@@ -291,50 +315,68 @@ export default function Home() {
       const client = await RemoteDesktopWebRTCClient.connect({
         exchangeSignal: createGatewaySignalExchange(session.gatewayUrl, session.accessToken),
         iceServers: session.iceServers,
-        onStream: stream => setRemoteStream(stream),
-        onInputChannelState: state => setRemoteInputReady(state === "open"),
+        onStream: stream => {
+          if (attempt === remoteConnectAttempt.current) setRemoteStream(stream);
+        },
+        onInputChannelState: state => {
+          if (attempt === remoteConnectAttempt.current) setRemoteInputReady(state === "open");
+        },
         onConnectionState: state => {
+          if (attempt !== remoteConnectAttempt.current) return;
           setRemoteConnected(state === "connected");
-          if (state === "failed" || state === "closed") {
+          if (state === "failed" || state === "closed" || state === "disconnected") {
             setRemoteStream(null);
             setRemoteInputReady(false);
-            setMessage("रिमोट डेस्कटॉप कनेक्शन समाप्त हो गया।");
+            setMessage(state === "disconnected"
+              ? "रिमोट कनेक्शन टूट गया है। नया सत्र लेकर फिर कनेक्ट करें।"
+              : "रिमोट डेस्कटॉप कनेक्शन समाप्त हो गया।");
           }
         }
       });
+      if (attempt !== remoteConnectAttempt.current) {
+        client.close();
+        await revokeAcquiredSession();
+        acquiredSessionId = null;
+        return;
+      }
       remoteClient.current = client;
       if (Date.now() >= expiryTime) {
-        client.close();
+        await disconnectRemoteDesktop();
+        acquiredSessionId = null;
         throw new Error("रिमोट सत्र कनेक्शन बनते समय समाप्त हो गया। फिर से कनेक्ट करें।");
       }
-      remoteExpiryTimer.current = setTimeout(() => {
-        void disconnectRemoteDesktop().finally(() => setMessage("रिमोट सत्र की समय-सीमा समाप्त हो गई। सुरक्षा के लिए कनेक्शन बंद कर दिया गया है।"));
-      }, Math.max(0, expiryTime - Date.now()));
-      if (client.connectionState === "connected") setRemoteConnected(true);
       setMessage("गेटवे से WebRTC कनेक्शन स्थापित हो गया। वास्तविक स्क्रीन स्ट्रीम की प्रतीक्षा है।");
     } catch (e) {
-      const sessionId = remoteSessionId.current;
-      remoteSessionId.current = null;
-      remoteMachineId.current = null;
-      setRemoteExpiresAt(null);
-      if (remoteExpiryTimer.current) clearTimeout(remoteExpiryTimer.current);
-      remoteExpiryTimer.current = null;
-      remoteClient.current?.close();
-      remoteClient.current = null;
-      setRemoteMachine(null);
-      setRemoteStream(null);
-      setRemoteConnected(false);
-      setRemoteInputReady(false);
-      setRemoteSessionExpiresAt(null);
-      if (sessionId) {
-        await fetch(`/api/machines/${id}/disconnect`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId })
-        }).catch(() => undefined);
+      if (attempt !== 0 && attempt === remoteConnectAttempt.current) {
+        const sessionId = remoteSessionId.current;
+        const machineId = remoteMachineId.current;
+        remoteSessionId.current = null;
+        remoteMachineId.current = null;
+        remoteClient.current?.close();
+        remoteClient.current = null;
+        if (remoteExpiryTimer.current) clearTimeout(remoteExpiryTimer.current);
+        remoteExpiryTimer.current = null;
+        setRemoteExpiresAt(null);
+        setRemoteMachine(null);
+        setRemoteStream(null);
+        setRemoteConnected(false);
+        setRemoteInputReady(false);
+        setRemoteSessionExpiresAt(null);
+        if (sessionId && machineId) {
+          await fetch(`/api/machines/${machineId}/disconnect`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId }), keepalive: true
+          }).catch(() => undefined);
+        } else if (acquiredSessionId) {
+          await fetch(`/api/machines/${id}/disconnect`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId: acquiredSessionId }), keepalive: true
+          }).catch(() => undefined);
+        }
+        setMessage(e instanceof Error ? e.message : "रिमोट डेस्कटॉप कनेक्शन विफल हुआ।");
       }
-      setMessage(e instanceof Error ? e.message : "रिमोट डेस्कटॉप कनेक्शन विफल हुआ।");
     } finally {
-      setBusy(false);
+      if (attempt === remoteConnectAttempt.current) setBusy(false);
     }
   }
 
