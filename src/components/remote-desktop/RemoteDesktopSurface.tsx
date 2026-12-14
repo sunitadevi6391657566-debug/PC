@@ -28,6 +28,7 @@ type Props = {
 export default function RemoteDesktopSurface({ title, connected, stream = null, onInput, onDisconnect }: Props) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const activePointerRef = useRef<number | null>(null);
   const [fit, setFit] = useState(true);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
@@ -84,9 +85,10 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
         tabIndex={0}
         role="application"
         aria-label="रिमोट कंप्यूटर स्क्रीन"
-        onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); sendPointer(event, "down"); }}
-        onPointerMove={event => { if (event.buttons) sendPointer(event, "move"); }}
-        onPointerUp={event => sendPointer(event, "up")}
+        onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); activePointerRef.current = event.pointerId; sendPointer(event, "down"); }}
+        onPointerMove={event => { if (activePointerRef.current === event.pointerId) sendPointer(event, "move"); }}
+        onPointerUp={event => { if (activePointerRef.current === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; } }}
+        onPointerCancel={event => { if (activePointerRef.current === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; } }}
         onContextMenu={event => event.preventDefault()}
       >
         {stream ? <video ref={videoRef} className="remote-video" autoPlay playsInline muted aria-label="वास्तविक रिमोट डेस्कटॉप स्ट्रीम" /> : <div className="remote-placeholder">
