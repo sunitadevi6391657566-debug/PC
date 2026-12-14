@@ -22,6 +22,48 @@ function gatewayConfiguration() {
   return { endpoint: parsed.toString().replace(/\/$/, ""), secret };
 }
 
+function parseIceServers(value: unknown): RTCIceServer[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > 8) {
+    throw new Error("Gateway ICE server configuration is invalid.");
+  }
+
+  const servers: RTCIceServer[] = [];
+  let urlCount = 0;
+  for (const item of value) {
+    if (!item || typeof item !== "object") throw new Error("Gateway ICE server entry is invalid.");
+    const entry = item as Record<string, unknown>;
+    const urls = typeof entry.urls === "string" ? [entry.urls] : entry.urls;
+    if (!Array.isArray(urls) || urls.length < 1 || urls.length > 8 ||
+        urls.some(url => typeof url !== "string" || url.length > 2048 ||
+          !/^(stun|stuns|turn|turns):/i.test(url))) {
+      throw new Error("Gateway ICE URLs must use STUN or TURN.");
+    }
+    urlCount += urls.length;
+    if (urlCount > 16) throw new Error("Gateway returned too many ICE URLs.");
+
+    const server: RTCIceServer = { urls: urls as string[] };
+    if (entry.username !== undefined) {
+      if (typeof entry.username !== "string" || entry.username.length > 512) {
+        throw new Error("Gateway TURN username is invalid.");
+      }
+      server.username = entry.username;
+    }
+    if (entry.credential !== undefined) {
+      if (typeof entry.credential !== "string" || entry.credential.length > 2048) {
+        throw new Error("Gateway TURN credential is invalid.");
+      }
+      server.credential = entry.credential;
+    }
+    if (urls.some(url => /^(turn|turns):/i.test(url)) &&
+        (!server.username || !server.credential)) {
+      throw new Error("TURN entries require temporary username and credential.");
+    }
+    servers.push(server);
+  }
+  return servers;
+}
+
 function parseSession(value: unknown): RemoteDesktopSession {
   if (!value || typeof value !== "object") throw new Error("Gateway response is invalid.");
   const data = value as Record<string, unknown>;
@@ -49,7 +91,8 @@ function parseSession(value: unknown): RemoteDesktopSession {
     accessToken: data.accessToken,
     protocol: data.protocol,
     sessionId: data.sessionId,
-    expiresAt
+    expiresAt,
+    iceServers: parseIceServers(data.iceServers)
   };
 }
 
