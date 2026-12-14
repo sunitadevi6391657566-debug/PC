@@ -3,10 +3,23 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Folder = { id: string; name: string; parentId: string | null; createdAt: string; updatedAt: string; _count?: { children: number } };
-type Crumb = { id: string | null; name: string };\ntype WorkspaceFile = { id: string; originalName: string; mimeType: string; sizeBytes: string; createdAt: string };
+type Crumb = { id: string | null; name: string };
+type WorkspaceFile = { id: string; originalName: string; mimeType: string; sizeBytes: string; createdAt: string };
 
-function formatBytes(value: string) {\n  const bytes = Number(value);\n  if (!Number.isFinite(bytes) || bytes < 0) return "आकार अज्ञात";\n  if (bytes < 1024) return bytes + " B";\n  const units = ["KB", "MB", "GB", "TB"];\n  let size = bytes / 1024;\n  let unit = 0;\n  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }\n  return size.toFixed(1) + " " + units[unit];\n}\n\nexport default function FileManager() {
-  const [folders, setFolders] = useState<Folder[]>([]);\n  const [files, setFiles] = useState<WorkspaceFile[]>([]);
+function formatBytes(value: string) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes < 0) return "आकार अज्ञात";
+  if (bytes < 1024) return bytes + " B";
+  const units = ["KB", "MB", "GB", "TB"];
+  let size = bytes / 1024;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }
+  return size.toFixed(1) + " " + units[unit];
+}
+
+export default function FileManager() {
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [files, setFiles] = useState<WorkspaceFile[]>([]);
   const [crumbs, setCrumbs] = useState<Crumb[]>([{ id: null, name: "मेरी फ़ाइलें" }]);
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -17,14 +30,20 @@ function formatBytes(value: string) {\n  const bytes = Number(value);\n  if (!Nu
   const load = useCallback(async (parentId: string | null) => {
     setLoading(true);
     try {
-      const query = parentId ? "?parentId=" + encodeURIComponent(parentId) : "";
-      const response = await fetch("/api/files/folders" + query, { cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "फ़ोल्डर सूची नहीं खुल सकी।");
-      setFolders(Array.isArray(data.folders) ? data.folders : []);
-      setMessage(data.storage?.message || "");
+      const folderQuery = parentId ? "?parentId=" + encodeURIComponent(parentId) : "";
+      const fileQuery = parentId ? "?folderId=" + encodeURIComponent(parentId) : "";
+      const [folderResponse, fileResponse] = await Promise.all([
+        fetch("/api/files/folders" + folderQuery, { cache: "no-store" }),
+        fetch("/api/files" + fileQuery, { cache: "no-store" }),
+      ]);
+      const [folderData, fileData] = await Promise.all([folderResponse.json(), fileResponse.json()]);
+      if (!folderResponse.ok) throw new Error(folderData.error || "फ़ोल्डर सूची नहीं खुल सकी।");
+      if (!fileResponse.ok) throw new Error(fileData.error || "फ़ाइल सूची नहीं खुल सकी।");
+      setFolders(Array.isArray(folderData.folders) ? folderData.folders : []);
+      setFiles(Array.isArray(fileData.files) ? fileData.files : []);
+      setMessage(fileData.storage?.message || folderData.storage?.message || "");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "फ़ोल्डर सूची नहीं खुल सकी।");
+      setMessage(error instanceof Error ? error.message : "सूची नहीं खुल सकी।");
     } finally { setLoading(false); }
   }, []);
 
@@ -92,7 +111,7 @@ function formatBytes(value: string) {\n  const bytes = Number(value);\n  if (!Nu
   return (
     <section className="file-manager-panel">
       <div className="security-heading">
-        <div><div className="eyebrow">CLOUD WORKSPACE STORAGE</div><h3>फ़ाइल मैनेजर</h3><p>अपने क्लाउड वर्कस्पेस के फ़ोल्डर बनाएँ और व्यवस्थित करें।</p></div>
+        <div><div className="eyebrow">CLOUD WORKSPACE STORAGE</div><h3>फ़ाइल मैनेजर</h3><p>अपने क्लाउड वर्कस्पेस के फ़ोल्डर और दर्ज फ़ाइलें व्यवस्थित करें।</p></div>
         <span className="session-count">सुरक्षित खाता</span>
       </div>
       <nav className="file-breadcrumbs" aria-label="फ़ोल्डर पथ">
@@ -119,7 +138,7 @@ function formatBytes(value: string) {\n  const bytes = Number(value);\n  if (!Nu
             <span className="file-file-date">{new Date(file.createdAt).toLocaleDateString("hi-IN")}</span>
           </article>)}
         </div>}
-      <div className="file-storage-status"><span className="file-status-dot" /> फ़ोल्डर डेटाबेस सक्रिय · फ़ाइल-बाइट स्टोरेज अभी कॉन्फ़िगर नहीं</div>
+      <div className="file-storage-status"><span className="file-status-dot" /> फ़ोल्डर/मेटाडेटा डेटाबेस · वास्तविक फ़ाइल स्टोरेज अभी कॉन्फ़िगर नहीं</div>
     </section>
   );
 }
