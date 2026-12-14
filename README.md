@@ -6,6 +6,9 @@ CloudLink PC is being built as a browser-accessible cloud computing workspace. T
 
 - Next.js 15 application with a responsive Hindi-first workspace interface.
 - Account registration and login using bcrypt password hashes and secure, HTTP-only session cookies.
+- Authenticated profile-name updates and password changes with current-password verification.
+- Active-session listing and revocation of other device sessions; password changes also revoke other sessions.
+- Dashboard usage panel reads only stored provider measurements and never estimates a bill.
 - PostgreSQL data model using Prisma for users, sessions, virtual machine configurations, and metered usage.
 - Authenticated machine configuration API. Configurations are saved as drafts until a real compute provider is integrated.
 - Machine start/stop endpoints fail safely when no real provider adapter is available.
