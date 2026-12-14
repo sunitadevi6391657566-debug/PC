@@ -13,7 +13,7 @@ CloudLink PC is being built as a browser-accessible cloud computing workspace. T
 - Authenticated machine configuration API. Configurations are saved as drafts until a real compute provider is integrated.
 - Machine start/stop endpoints fail safely when no real provider adapter is available.
 - Remote desktop gateway contract and HTTP adapter create short-lived (up to 60-minute), machine-scoped browser sessions through a private server-to-server HTTPS endpoint. The connect endpoint checks ownership and machine readiness; gateway secrets remain server-side and responses are marked no-store.
-- Browser WebRTC client supports real video tracks and a reliable remote-input data channel; input messages are typed and range-checked before sending. A separate signaling helper posts SDP offers to the gateway's authenticated `/v1/webrtc/offer` endpoint using a short-lived session token and no-store requests. The actual gateway must implement and secure that endpoint.
+- Dashboard remote-desktop lifecycle now requests an authenticated machine-scoped gateway session, negotiates WebRTC, renders only a received video track, forwards typed pointer/keyboard events over the data channel, and requests session revocation on disconnect or logout. Signaling uses the gateway's authenticated `/v1/webrtc/offer` endpoint. The real gateway must implement and secure the session, signaling, video, and input services.
 - Machine cards include a desktop-launch control that is enabled only for READY or CONNECTED machine states.
 - Usage API displays only recorded provider measurements; it does not invent prices or resource usage.
 - Provider adapter contract defines the real operations required for provisioning, status, stop, termination, and metering.
@@ -56,7 +56,7 @@ No billable infrastructure should be created without the owner's explicit approv
 - Add CSRF/origin protections appropriate to the final deployment topology.
 - Implement and security-review a real provider adapter and per-tenant isolation.
 - Implement a hardened remote desktop gateway matching the HTTP adapter contract. `POST /v1/sessions` receives `{ machineId, ownerId, providerRef, expiresInSeconds }` and must return `{ gatewayUrl, accessToken, protocol, sessionId, expiresAt }`; `DELETE /v1/sessions/:sessionId` revokes it. Enforce ownership, single-purpose short-lived credentials, origin restrictions, rate limits, audit logs, and clipboard/file-transfer controls.
-- Integrate the WebRTC client and signaling helper into the dashboard lifecycle; implement mobile touch-to-pointer mapping, resize handling, reconnect, and session revocation in the UI. The gateway must provide `/v1/webrtc/offer`, validate its short-lived session bearer token and allowed origins, and return `{ answerSdp }`.
+- Complete mobile virtual-keyboard support, adaptive desktop resizing, reconnect handling, and production TURN/ICE configuration. The gateway must provide `/v1/webrtc/offer`, validate its short-lived session bearer token and allowed origins, and return `{ answerSdp }`.
 - Implement provider-sourced metering, pricing, payment reconciliation, refunds, and invoices before charging users.
 - Run dependency, type, build, penetration, and disaster-recovery tests.
 
