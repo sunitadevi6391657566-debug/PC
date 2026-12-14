@@ -31,7 +31,7 @@ export type RemoteDesktopInputMessage = {
 export type RemoteDesktopWebRTCOptions = {
   exchangeSignal: RemoteDesktopSignalExchange;
   iceServers?: RTCIceServer[];
-  onStream: (stream: MediaStream) => void;
+  onStream: (stream: MediaStream | null) => void;
   onConnectionState?: (state: RTCPeerConnectionState) => void;
 };
 
@@ -64,13 +64,17 @@ export class RemoteDesktopWebRTCClient {
   private readonly peer: RTCPeerConnection;
   private readonly inputChannel: RTCDataChannel;
   private closed = false;
+  private activeStream: MediaStream | null = null;
+  private readonly onStream: (stream: MediaStream | null) => void;
 
   private constructor(
     peer: RTCPeerConnection,
-    inputChannel: RTCDataChannel
+    inputChannel: RTCDataChannel,
+    onStream: (stream: MediaStream | null) => void
   ) {
     this.peer = peer;
     this.inputChannel = inputChannel;
+    this.onStream = onStream;
   }
 
   static async connect(options: RemoteDesktopWebRTCOptions) {
@@ -78,17 +82,17 @@ export class RemoteDesktopWebRTCClient {
     const inputChannel = peer.createDataChannel("remote-input", {
       ordered: true
     });
-    const client = new RemoteDesktopWebRTCClient(peer, inputChannel);
+    const client = new RemoteDesktopWebRTCClient(peer, inputChannel, options.onStream);
 
     peer.addEventListener("track", event => {
-      const stream = event.streams[0];
-      if (stream) options.onStream(stream);
+      const stream = event.streams[0] ?? new MediaStream([event.track]);
+      client.attachStream(stream);
     });
     peer.addEventListener("connectionstatechange", () => {
       options.onConnectionState?.(peer.connectionState);
     });
 
-    try {
+    const negotiation = async () => {
       const offer = await peer.createOffer({
         offerToReceiveAudio: true,
         offerToReceiveVideo: true
@@ -106,11 +110,38 @@ export class RemoteDesktopWebRTCClient {
         type: "answer",
         sdp: signal.answerSdp
       });
+    };
+
+    let timeoutId: number | undefined;
+    try {
+      await Promise.race([
+        negotiation(),
+        new Promise<never>((_, reject) => {
+          timeoutId = window.setTimeout(() => reject(new Error("रिमोट डेस्कटॉप सिग्नलिंग 30 सेकंड में पूरी नहीं हुई।")), 30000);
+        })
+      ]);
       return client;
     } catch (error) {
       client.close();
       throw error;
+    } finally {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     }
+  }
+
+  private attachStream(stream: MediaStream) {
+    if (this.closed) return;
+    if (this.activeStream === stream) return;
+    this.activeStream = stream;
+    const clearIfEnded = () => {
+      if (this.activeStream && this.activeStream.getTracks().every(track => track.readyState === "ended")) {
+        this.activeStream = null;
+        this.onStream(null);
+      }
+    };
+    for (const track of stream.getTracks()) track.addEventListener("ended", clearIfEnded);
+    stream.addEventListener("removetrack", clearIfEnded);
+    this.onStream(stream);
   }
 
   sendInput(input: RemoteDesktopInputMessage): boolean {
@@ -138,6 +169,8 @@ export class RemoteDesktopWebRTCClient {
     this.closed = true;
     if (this.inputChannel.readyState !== "closed") this.inputChannel.close();
     this.peer.close();
+    this.activeStream = null;
+    this.onStream(null);
   }
 
   get connectionState(): RTCPeerConnectionState {
