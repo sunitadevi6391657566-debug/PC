@@ -30,6 +30,7 @@ Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented i
 - [ ] Copy/move physical files and folders
 - [x] Search file names within the current folder (authenticated, bounded query)
 - [x] Filter registered files by MIME category
+- [x] Bounded file-list pagination with incremental loading
 - [x] Show account-wide registered file count and metadata-size total
 - [ ] File size and storage usage from actual stored objects
 - [x] Per-account ownership checks for folder APIs
@@ -99,4 +100,4 @@ Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented i
 The workspace folder and file-metadata features are implemented in the application source and use PostgreSQL via Prisma. File search and MIME-category filtering run against the authenticated user's current folder. The file-count and byte-total summary aggregates only metadata rows for the authenticated account; it is not a measure of physical cloud storage. Before deployment, the operator must apply the updated Prisma schema to the configured database. File rename and move update only database metadata. Delete removes only the database metadata record; it does not claim to delete a physical object. File bytes are not stored or transferred yet: no sample files or fake upload/download success are shown. A real persistent storage adapter and transfer endpoints are still required.
 
 ## Validation status
-No automated build, lint, or integration test has been run for the latest source changes. GitHub Actions did not report a workflow run for the preceding file-manager commit. Source implementation checkmarks must not be interpreted as production verification.
+No automated build, lint, or integration test has been run for the latest source changes. GitHub Actions did not report a workflow run for the latest file-manager commits. Source implementation checkmarks must not be interpreted as production verification.
