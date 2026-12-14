@@ -20,27 +20,52 @@ type Props = {
   onDisconnect: () => void;
 };
 
-/**
- * Transport-independent remote desktop surface.
- * A verified gateway transport must provide the rendered desktop stream and
- * consume the input events; this component does not simulate a remote PC.
- */
 export default function RemoteDesktopSurface({ title, connected, stream = null, onInput, onDisconnect }: Props) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
-  const [heldModifiers, setHeldModifiers] = useState<string[]>([]);
+  const heldKeysRef = useRef<Set<string>>(new Set());
   const activePointerRef = useRef<number | null>(null);
+  const [heldModifiers, setHeldModifiers] = useState<string[]>([]);
   const [fit, setFit] = useState(true);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [audioEnabled, setAudioEnabled] = useState(false);
+  const [fullScreen, setFullScreen] = useState(false);
+
+  function releaseHeldKeys() {
+    for (const key of heldKeysRef.current) onInput({ type: "key", action: "up", key });
+    heldKeysRef.current.clear();
+    setHeldModifiers([]);
+    if (activePointerRef.current !== null) {
+      onInput({ type: "pointer", action: "up", x: 0, y: 0, button: 0 });
+      activePointerRef.current = null;
+    }
+  }
+
+  function sendKey(key: string, action: "down" | "up") {
+    if (!connected) return;
+    if (action === "down") {
+      if (heldKeysRef.current.has(key)) return;
+      heldKeysRef.current.add(key);
+    } else {
+      heldKeysRef.current.delete(key);
+    }
+    onInput({ type: "key", action, key });
+  }
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
     video.srcObject = stream;
+    video.muted = !audioEnabled;
     if (stream) void video.play().catch(() => undefined);
     return () => { video.srcObject = null; };
-  }, [stream]);
+  }, [stream, audioEnabled]);
+
+  useEffect(() => {
+    if (!connected) releaseHeldKeys();
+    return () => releaseHeldKeys();
+  }, [connected]);
 
   useEffect(() => {
     const node = surfaceRef.current;
@@ -48,27 +73,47 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
       event.preventDefault();
-      onInput({ type: "key", action: "down", key: event.key });
+      sendKey(event.key, "down");
     };
     const handleKeyUp = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
       event.preventDefault();
-      onInput({ type: "key", action: "up", key: event.key });
+      sendKey(event.key, "up");
     };
+    const handleBlur = () => releaseHeldKeys();
     node.addEventListener("keydown", handleKeyDown);
     node.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", handleBlur);
     return () => {
       node.removeEventListener("keydown", handleKeyDown);
       node.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("blur", handleBlur);
     };
   }, [connected, onInput]);
+
+  useEffect(() => {
+    const updateFullscreen = () => setFullScreen(document.fullscreenElement === surfaceRef.current);
+    document.addEventListener("fullscreenchange", updateFullscreen);
+    return () => document.removeEventListener("fullscreenchange", updateFullscreen);
+  }, []);
 
   function sendPointer(event: PointerEvent<HTMLDivElement>, action: "down" | "up" | "move") {
     if (!connected) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-    onInput({ type: "pointer", action, x, y, button: event.button });
+    onInput({ type: "pointer", action, x, y, button: event.button >= 0 ? event.button : 0 });
+  }
+
+  async function toggleFullscreen() {
+    const target = surfaceRef.current;
+    if (!target) return;
+    try {
+      if (document.fullscreenElement === target) await document.exitFullscreen();
+      else await target.requestFullscreen();
+    } catch {
+      // Fullscreen may be blocked by the browser; the workspace remains usable.
+    }
   }
 
   return (
@@ -77,8 +122,10 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
         <div><strong>{title}</strong><span className={connected ? "remote-status online" : "remote-status"}>{connected ? "गेटवे कनेक्टेड" : "गेटवे उपलब्ध नहीं"}</span></div>
         <div className="remote-tools">
           <button type="button" onClick={() => setFit(value => !value)}>{fit ? "मूल आकार" : "स्क्रीन में फिट"}</button>
-          <button type="button" onClick={() => setKeyboardOpen(value => !value)}>कीबोर्ड</button>
-          <button type="button" onClick={onDisconnect}>बंद करें</button>
+          <button type="button" onClick={() => setKeyboardOpen(value => !value)} aria-expanded={keyboardOpen}>कीबोर्ड</button>
+          <button type="button" onClick={() => setAudioEnabled(value => !value)} disabled={!stream} aria-pressed={audioEnabled}>{audioEnabled ? "आवाज़ बंद" : "आवाज़ चालू"}</button>
+          <button type="button" onClick={toggleFullscreen}>{fullScreen ? "फुल स्क्रीन बंद" : "फुल स्क्रीन"}</button>
+          <button type="button" onClick={() => { releaseHeldKeys(); onDisconnect(); }}>बंद करें</button>
         </div>
       </header>
       <div
@@ -87,13 +134,13 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
         tabIndex={0}
         role="application"
         aria-label="रिमोट कंप्यूटर स्क्रीन"
-        onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); activePointerRef.current = event.pointerId; sendPointer(event, "down"); }}
+        onPointerDown={event => { event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); activePointerRef.current = event.pointerId; sendPointer(event, "down"); }}
         onPointerMove={event => { if (activePointerRef.current === event.pointerId) sendPointer(event, "move"); }}
         onPointerUp={event => { if (activePointerRef.current === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; } }}
         onPointerCancel={event => { if (activePointerRef.current === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; } }}
         onContextMenu={event => event.preventDefault()}
       >
-        {stream ? <video ref={videoRef} className="remote-video" autoPlay playsInline muted aria-label="वास्तविक रिमोट डेस्कटॉप स्ट्रीम" /> : <div className="remote-placeholder">
+        {stream ? <video ref={videoRef} className="remote-video" autoPlay playsInline muted={!audioEnabled} aria-label="वास्तविक रिमोट डेस्कटॉप स्ट्रीम" /> : <div className="remote-placeholder">
           <span className="remote-screen-icon">▣</span>
           <strong>{connected ? "डेस्कटॉप स्ट्रीम की प्रतीक्षा है" : "रिमोट डेस्कटॉप कनेक्शन उपलब्ध नहीं"}</strong>
           <p>यह सतह केवल गेटवे से मिली वास्तविक स्क्रीन स्ट्रीम दिखाएगी। बिना गेटवे के कोई नकली डेस्कटॉप नहीं दिखाया जाता।</p>
@@ -102,8 +149,8 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
       {keyboardOpen && <div className="remote-keyboard-help">
         <label className="remote-mobile-typing" htmlFor="remote-mobile-keyboard">मोबाइल कीबोर्ड से टाइप करें
           <input ref={mobileInputRef} id="remote-mobile-keyboard" type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="यहाँ टैप करके टाइप करें…"
-            onKeyDown={event => { event.preventDefault(); if (event.nativeEvent.isComposing) return; for (const modifier of heldModifiers) onInput({ type: "key", action: "down", key: modifier }); onInput({ type: "key", action: "down", key: event.key }); }}
-            onKeyUp={event => { event.preventDefault(); onInput({ type: "key", action: "up", key: event.key }); for (const modifier of heldModifiers) onInput({ type: "key", action: "up", key: modifier }); }}
+            onKeyDown={event => { event.preventDefault(); if (event.nativeEvent.isComposing) return; for (const modifier of heldModifiers) sendKey(modifier, "down"); sendKey(event.key, "down"); }}
+            onKeyUp={event => { event.preventDefault(); sendKey(event.key, "up"); for (const modifier of heldModifiers) sendKey(modifier, "up"); }}
           />
         </label>
         <div className="remote-virtual-keys" aria-label="अतिरिक्त कंप्यूटर कुंजियाँ">
@@ -112,7 +159,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
             const held = heldModifiers.includes(key);
             return <button key={key} type="button" className={held ? "held" : ""} aria-pressed={modifier ? held : undefined} onClick={() => {
               if (modifier) { setHeldModifiers(current => current.includes(key) ? current.filter(item => item !== key) : [...current, key]); return; }
-              onInput({ type: "key", action: "down", key }); onInput({ type: "key", action: "up", key });
+              sendKey(key, "down"); sendKey(key, "up");
             }}>{key.replace("Arrow", "")}</button>;
           })}
           <button type="button" onClick={() => mobileInputRef.current?.focus()}>कीबोर्ड खोलें</button>
