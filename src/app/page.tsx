@@ -240,6 +240,7 @@ export default function Home() {
     setRemoteInputReady(false);
     setRemoteMachine(null);
     setRemoteSessionExpiresAt(null);
+    setBusy(false);
     if (machineId && sessionId) {
       try {
         const response = await fetch(`/api/machines/${machineId}/disconnect`, {
@@ -265,6 +266,7 @@ export default function Home() {
     let acquiredSessionId: string | null = null;
     try {
       if (remoteClient.current || remoteSessionId.current) await disconnectRemoteDesktop();
+      setBusy(true);
       attempt = ++remoteConnectAttempt.current;
       const res = await fetch(`/api/machines/${id}/connect`, { method: "POST", cache: "no-store" });
       const data = await res.json();
