@@ -1,0 +1,145 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type User = { id: string; email: string; displayName: string };
+type Machine = { id: string; name: string; operatingSystem: string; cpuCores: number; memoryGb: number; storageGb: number; gpuClass: string | null; status: string; createdAt?: string };
+
+const statusText: Record<string, string> = {
+  DRAFT: "कॉन्फ़िगरेशन सुरक्षित", QUEUED: "कतार में", PROVISIONING: "सर्वर तैयार हो रहा है",
+  STARTING: "शुरू हो रहा है", READY: "तैयार", CONNECTED: "कनेक्टेड",
+  STOPPING: "बंद हो रहा है", STOPPED: "बंद", FAILED: "त्रुटि"
+};
+
+export default function Home() {
+  const [user, setUser] = useState<User | null>(null);
+  const [machines, setMachines] = useState<Machine[]>([]);
+  const [mode, setMode] = useState<"login" | "register">("register");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [name, setName] = useState("मेरा क्लाउड कंप्यूटर");
+  const [os, setOs] = useState("UBUNTU");
+  const [cpu, setCpu] = useState(4);
+  const [ram, setRam] = useState(8);
+  const [storage, setStorage] = useState(80);
+  const [gpu, setGpu] = useState("NONE");
+
+  async function loadMachines() {
+    const res = await fetch("/api/machines");
+    if (res.ok) { const data = await res.json(); setMachines(data.machines); }
+  }
+
+  useEffect(() => {
+    fetch("/api/auth/me").then(async r => {
+      if (r.ok) { const d = await r.json(); setUser(d.user); }
+    }).catch(() => undefined);
+  }, []);
+
+  useEffect(() => { if (user) loadMachines(); }, [user]);
+
+  async function submitAuth(form: FormData) {
+    setBusy(true); setMessage("");
+    const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+    const body = mode === "register"
+      ? { displayName: form.get("displayName"), email: form.get("email"), password: form.get("password") }
+      : { email: form.get("email"), password: form.get("password") };
+    try {
+      const res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "अनुरोध पूरा नहीं हुआ");
+      setUser(data.user); setMessage("आपका खाता तैयार है।");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "कुछ गलत हुआ।"); }
+    finally { setBusy(false); }
+  }
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setUser(null); setMachines([]); setMessage("आप लॉग आउट हो गए हैं।");
+  }
+
+  async function saveMachine() {
+    setBusy(true); setMessage("");
+    try {
+      const res = await fetch("/api/machines", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, operatingSystem: os, cpuCores: cpu, memoryGb: ram, storageGb: storage, gpuClass: gpu })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "कॉन्फ़िगरेशन सेव नहीं हुआ");
+      setShowForm(false); setMessage(data.message); await loadMachines();
+    } catch (e) { setMessage(e instanceof Error ? e.message : "कुछ गलत हुआ।"); }
+    finally { setBusy(false); }
+  }
+
+  async function startMachine(id: string) {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/machines/${id}/start`, { method: "POST" });
+      const data = await res.json();
+      setMessage(data.error || data.message || "अनुरोध पूरा नहीं हुआ");
+    } catch { setMessage("नेटवर्क त्रुटि।"); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <main className="shell">
+      <header className="topbar">
+        <a className="brand" href="#"><span className="brand-mark">C</span><span>CloudLink <b>PC</b></span></a>
+        <div className="top-actions"><span className="secure-label">● सुरक्षित क्लाउड वर्कस्पेस</span>{user && <button className="button ghost small" onClick={logout}>लॉग आउट</button>}</div>
+      </header>
+
+      <section className="hero">
+        <div className="hero-copy">
+          <div className="eyebrow"><span className="pulse" /> CLOUD COMPUTING WORKSPACE</div>
+          <h1>आपका कंप्यूटर।<br /><em>क्लाउड में।</em></h1>
+          <p>मोबाइल, टैबलेट या लैपटॉप के ब्राउज़र से अपने क्लाउड कंप्यूटर को इस्तेमाल करने का एक सुरक्षित स्थान।</p>
+          <div className="hero-points"><span>✓ अपना डेटा</span><span>✓ अपनी मशीन</span><span>✓ पारदर्शी उपयोग</span></div>
+        </div>
+        <div className="visual-card">
+          <div className="visual-top"><span>WORKSPACE OVERVIEW</span><span className="live-dot">● PLATFORM</span></div>
+          <div className="screen-graphic"><div className="screen-glow" /><div className="screen-window"><div className="window-dots">● ● ●</div><div className="terminal-line">cloudlink@workspace:~$</div><div className="terminal-line muted">Your cloud workspace starts here.</div><div className="terminal-cursor">_</div></div></div>
+          <div className="visual-foot"><span>REMOTE WORKSPACE</span><span>SECURE BY DESIGN</span></div>
+        </div>
+      </section>
+
+      {message && <div className="notice" role="status">{message}<button onClick={() => setMessage("")} aria-label="बंद करें">×</button></div>}
+
+      {!user ? (
+        <section className="auth-panel">
+          <div className="section-heading"><div><div className="eyebrow">GET STARTED</div><h2>{mode === "register" ? "अपना खाता बनाएँ" : "अपने खाते में लॉगिन करें"}</h2></div><div className="auth-switch"><button className={mode === "register" ? "selected" : ""} onClick={() => setMode("register")}>नया खाता</button><button className={mode === "login" ? "selected" : ""} onClick={() => setMode("login")}>लॉगिन</button></div></div>
+          <form action={submitAuth} className="auth-form">
+            {mode === "register" && <label>आपका नाम<input name="displayName" required minLength={2} maxLength={60} placeholder="पूरा नाम" /></label>}
+            <label>ईमेल पता<input name="email" type="email" required placeholder="name@example.com" /></label>
+            <label>पासवर्ड<input name="password" type="password" required minLength={mode === "register" ? 10 : 1} placeholder={mode === "register" ? "कम से कम 10 अक्षर" : "अपना पासवर्ड"} /></label>
+            <button className="button primary" disabled={busy}>{busy ? "कृपया प्रतीक्षा करें…" : mode === "register" ? "खाता बनाएँ" : "लॉगिन करें"} <span>→</span></button>
+          </form>
+          <p className="fine-print">पासवर्ड सुरक्षित रूप से hash करके संग्रहित किया जाता है। अपना पासवर्ड किसी के साथ साझा न करें।</p>
+        </section>
+      ) : (
+        <section className="dashboard">
+          <div className="section-heading"><div><div className="eyebrow">YOUR CONTROL CENTER</div><h2>नमस्ते, {user.displayName}</h2><p className="subheading">आपका क्लाउड वर्कस्पेस यहाँ से प्रबंधित होगा।</p></div><button className="button primary" onClick={() => setShowForm(v => !v)}>＋ नया कंप्यूटर</button></div>
+          <div className="status-banner"><span className="status-icon">i</span><div><b>क्लाउड सर्वर अभी कनेक्ट नहीं है</b><p>आप खाता और कंप्यूटर कॉन्फ़िगरेशन तैयार कर सकते हैं। वास्तविक मशीन शुरू करने की सुविधा सर्वर प्रदाता जुड़ने के बाद उपलब्ध होगी। अभी कोई सर्वर शुल्क नहीं लग रहा है।</p></div><span className="status-pill">SETUP PHASE</span></div>
+          {showForm && <div className="config-panel"><div className="section-heading"><div><div className="eyebrow">MACHINE CONFIGURATION</div><h3>कंप्यूटर की सेटिंग चुनें</h3></div><button className="icon-button" onClick={() => setShowForm(false)}>×</button></div>
+            <div className="config-grid">
+              <label>कंप्यूटर का नाम<input value={name} onChange={e => setName(e.target.value)} maxLength={60} /></label>
+              <label>ऑपरेटिंग सिस्टम<select value={os} onChange={e => setOs(e.target.value)}><option value="UBUNTU">Ubuntu Linux</option><option value="DEBIAN">Debian Linux</option><option value="WINDOWS">Windows (प्रदाता/लाइसेंस उपलब्ध होने पर)</option></select></label>
+              <label>CPU कोर<select value={cpu} onChange={e => setCpu(Number(e.target.value))}>{[1,2,4,8,16,32,64].map(n => <option key={n} value={n}>{n} कोर</option>)}</select></label>
+              <label>RAM<select value={ram} onChange={e => setRam(Number(e.target.value))}>{[1,2,4,8,16,32,64,128,256,512].map(n => <option key={n} value={n}>{n} GB</option>)}</select></label>
+              <label>स्टोरेज<select value={storage} onChange={e => setStorage(Number(e.target.value))}>{[20,40,80,120,250,500,1000,2000,4000].map(n => <option key={n} value={n}>{n} GB</option>)}</select></label>
+              <label>GPU विकल्प<select value={gpu} onChange={e => setGpu(e.target.value)}><option value="NONE">GPU नहीं</option><option value="GPU_STANDARD">Standard GPU (बाद में उपलब्ध)</option><option value="GPU_HIGH">High-performance GPU (बाद में उपलब्ध)</option></select></label>
+            </div>
+            <p className="fine-print">ये आपकी पसंद की कॉन्फ़िगरेशन है, उपलब्ध सर्वर क्षमता या वास्तविक आवंटित संसाधन नहीं।</p>
+            <button className="button primary" onClick={saveMachine} disabled={busy}>कॉन्फ़िगरेशन सुरक्षित करें</button>
+          </div>}
+          <div className="machine-heading"><h3>आपके कंप्यूटर</h3><span>{machines.length} कॉन्फ़िगरेशन</span></div>
+          {machines.length === 0 ? <div className="empty-state"><div className="empty-icon">▣</div><h3>अभी कोई कंप्यूटर कॉन्फ़िगर नहीं है</h3><p>अपनी जरूरत के अनुसार CPU, RAM, स्टोरेज और ऑपरेटिंग सिस्टम चुनकर शुरुआत करें।</p><button className="button secondary" onClick={() => setShowForm(true)}>पहला कंप्यूटर बनाएँ</button></div> :
+            <div className="machine-list">{machines.map(m => <article className="machine-card" key={m.id}><div className="machine-symbol">▣</div><div className="machine-info"><h3>{m.name}</h3><p>{m.operatingSystem} · {m.cpuCores} CPU · {m.memoryGb} GB RAM · {m.storageGb} GB Disk</p><span className="machine-state">{statusText[m.status] || m.status}</span></div><button className="button secondary small" onClick={() => startMachine(m.id)} disabled={busy || m.status === "CONNECTED"}>शुरू करें</button></article>)}</div>}
+          <div className="dashboard-foot"><span>खाता: {user.email}</span><span>आपका डेटा आपके खाते से जुड़ा रहेगा।</span></div>
+        </section>
+      )}
+
+      <footer><span>© {new Date().getFullYear()} CloudLink PC</span><span>वास्तविक संसाधन · स्पष्ट स्थिति · सुरक्षित पहुँच</span></footer>
+    </main>
+  );
+}
