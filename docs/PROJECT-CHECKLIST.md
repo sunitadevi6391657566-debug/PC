@@ -1,0 +1,91 @@
+# CloudLink PC — Master Work Checklist
+
+Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented in source (not automatically production-tested).
+
+## 1. Existing application and dashboard
+- [x] Account registration and login
+- [x] Profile update and password change
+- [x] Log out other devices
+- [x] Create machine configuration
+- [x] Edit/delete machine configuration
+- [x] Search/filter/sort machine configurations
+- [x] View configuration details
+- [x] Duplicate machine configuration
+- [x] Usage/billing records foundation (provider-sourced records only)
+- [ ] Full dashboard test and bug fixes
+
+## 2. File manager and file transfer
+- [~] Main file manager interface (folder management is live in source; file operations await storage)
+- [x] Create folders, including nested folders
+- [x] List folders and navigate folder hierarchy
+- [ ] List actual files
+- [ ] Open/download files
+- [ ] Upload files
+- [x] Rename folders
+- [x] Delete empty folders safely
+- [ ] Copy/move files and folders
+- [ ] Search/filter files
+- [ ] File size and storage usage
+- [x] Per-account ownership checks for folder APIs
+- [ ] Secure file permissions/ownership for stored objects
+- [ ] Persistent storage adapter
+- [ ] Real file transfer endpoints
+
+## 3. Cloud workspace controls
+- [ ] Workspace settings
+- [ ] Screen resolution control
+- [ ] Display scale control
+- [ ] Fullscreen/window testing
+- [ ] Keyboard layout/language options
+- [ ] Clipboard copy/paste
+- [ ] File transfer controls
+- [ ] Audio/microphone settings
+- [ ] Multi-monitor foundation
+- [ ] Mobile touch improvements
+
+## 4. Computer management
+- [ ] Rename/organize machines beyond current configuration editor
+- [ ] Status/activity history
+- [ ] Real provider start/stop integration
+- [ ] Restart
+- [ ] Snapshots
+- [ ] Backup/restore
+- [ ] Protect data before deletion
+- [ ] Actual resource usage details
+
+## 5. Account and security
+- [ ] Email verification
+- [ ] Password recovery
+- [ ] Login attempt limits
+- [ ] API rate limiting
+- [ ] CSRF and request security review
+- [ ] Activity log
+- [ ] Account/data deletion
+- [ ] Additional security verification
+
+## 6. Real cloud computer infrastructure (later, after app-side work)
+- [ ] Compute provider integration
+- [ ] Linux provisioning
+- [ ] Windows support and licensing
+- [ ] Linux machine agent
+- [ ] Remote desktop gateway
+- [ ] Actual WebRTC screen/input pipeline
+- [ ] TURN/network infrastructure
+- [ ] Persistent storage service
+- [ ] Real file transfer
+- [ ] Server stop/restart/recovery
+- [ ] Monitoring/health
+
+## 7. Billing and launch
+- [ ] Usage-based billing
+- [ ] Plans/packages
+- [ ] Payment gateway
+- [ ] Invoices/payment history
+- [ ] Admin panel
+- [ ] Support/complaints
+- [ ] Load/security testing
+- [ ] Production deployment
+- [ ] Launch checks
+
+## Current implementation note
+The workspace folder feature is implemented in the application source and uses PostgreSQL via Prisma. Before it can be used in a deployed environment, the operator must apply the updated Prisma schema to the configured database. File bytes are not stored yet: no sample files or fake upload/download success are shown. A real persistent storage adapter is still required.
