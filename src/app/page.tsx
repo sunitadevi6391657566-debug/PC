@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import RemoteDesktopSurface, { type RemoteDesktopInput } from "@/components/remote-desktop/RemoteDesktopSurface";
+import { RemoteDesktopWebRTCClient } from "@/lib/remote-desktop/webrtc-client";
+import { createGatewaySignalExchange } from "@/lib/remote-desktop/gateway-signaling";
 
 type User = { id: string; email: string; displayName: string };
 type Machine = { id: string; name: string; operatingSystem: string; cpuCores: number; memoryGb: number; storageGb: number; gpuClass: string | null; status: string; createdAt?: string };
@@ -41,6 +44,11 @@ export default function Home() {
   const [ram, setRam] = useState(8);
   const [storage, setStorage] = useState(80);
   const [gpu, setGpu] = useState("NONE");
+  const [remoteMachine, setRemoteMachine] = useState<{ id: string; name: string } | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [remoteConnected, setRemoteConnected] = useState(false);
+  const remoteClient = useRef<RemoteDesktopWebRTCClient | null>(null);
+  const remoteSessionId = useRef<string | null>(null);
 
   async function loadMachines() {
     const res = await fetch("/api/machines");
@@ -181,18 +189,97 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
+  async function disconnectRemoteDesktop() {
+    const client = remoteClient.current;
+    const sessionId = remoteSessionId.current;
+    const machine = remoteMachine;
+    remoteClient.current = null;
+    remoteSessionId.current = null;
+    client?.close();
+    setRemoteStream(null);
+    setRemoteConnected(false);
+    setRemoteMachine(null);
+    if (machine && sessionId) {
+      try {
+        const response = await fetch(`/api/machines/${machine.id}/disconnect`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId })
+        });
+        if (!response.ok) setMessage("ब्राउज़र कनेक्शन बंद हुआ, लेकिन गेटवे सत्र रद्द नहीं हो सका। वह अधिकतम निर्धारित समय में समाप्त होगा।");
+      } catch {
+        setMessage("ब्राउज़र कनेक्शन बंद हुआ; गेटवे से सत्र रद्द करने की पुष्टि नहीं मिली।");
+      }
+    }
+  }
+
+  function handleRemoteInput(input: RemoteDesktopInput) {
+    remoteClient.current?.sendInput(input as Parameters<RemoteDesktopWebRTCClient["sendInput"]>[0]);
+  }
+
   async function connectMachine(id: string) {
     setBusy(true);
+    setMessage("");
     try {
       const res = await fetch(`/api/machines/${id}/connect`, { method: "POST" });
       const data = await res.json();
-      setMessage(data.error || "रिमोट डेस्कटॉप उपलब्ध नहीं है।");
-    } catch {
-      setMessage("कनेक्शन जाँचते समय नेटवर्क त्रुटि हुई।");
+      if (!res.ok) throw new Error(data.error || "वास्तविक रिमोट सत्र नहीं बन सका।");
+      const session = data.session as {
+        sessionId: string; gatewayUrl: string; accessToken: string;
+        protocol: "WEBRTC" | "WEBSOCKET"; expiresAt: string;
+      } | undefined;
+      if (!session) throw new Error("गेटवे ने वैध सत्र विवरण नहीं लौटाया।");
+      if (session.protocol !== "WEBRTC") {
+        await fetch(`/api/machines/${id}/disconnect`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId: session.sessionId })
+        }).catch(() => undefined);
+        throw new Error("इस गेटवे का WebSocket डेस्कटॉप ट्रांसपोर्ट अभी इस ब्राउज़र में एकीकृत नहीं है। कोई नकली स्क्रीन नहीं दिखाई जाएगी।");
+      }
+      const machine = machines.find(item => item.id === id);
+      if (!machine) throw new Error("कंप्यूटर की जानकारी उपलब्ध नहीं है।");
+      remoteSessionId.current = session.sessionId;
+      setRemoteMachine({ id, name: machine.name });
+      setRemoteStream(null);
+      setRemoteConnected(false);
+      const client = await RemoteDesktopWebRTCClient.connect({
+        exchangeSignal: createGatewaySignalExchange(session.gatewayUrl, session.accessToken),
+        onStream: stream => setRemoteStream(stream),
+        onConnectionState: state => {
+          setRemoteConnected(state === "connected");
+          if (state === "failed" || state === "closed") {
+            setRemoteStream(null);
+            setMessage("रिमोट डेस्कटॉप कनेक्शन समाप्त हो गया।");
+          }
+        }
+      });
+      remoteClient.current = client;
+      if (client.connectionState === "connected") setRemoteConnected(true);
+      setMessage("गेटवे से WebRTC कनेक्शन स्थापित हो गया। वास्तविक स्क्रीन स्ट्रीम की प्रतीक्षा है।");
+    } catch (e) {
+      const sessionId = remoteSessionId.current;
+      remoteSessionId.current = null;
+      remoteClient.current?.close();
+      remoteClient.current = null;
+      setRemoteMachine(null);
+      setRemoteStream(null);
+      setRemoteConnected(false);
+      if (sessionId) {
+        await fetch(`/api/machines/${id}/disconnect`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId })
+        }).catch(() => undefined);
+      }
+      setMessage(e instanceof Error ? e.message : "रिमोट डेस्कटॉप कनेक्शन विफल हुआ।");
     } finally {
       setBusy(false);
     }
   }
+
+  useEffect(() => () => {
+    remoteClient.current?.close();
+    remoteClient.current = null;
+  }, []);
 
   return (
     <main className="shell">
@@ -232,6 +319,13 @@ export default function Home() {
         <section className="dashboard">
           <div className="section-heading"><div><div className="eyebrow">YOUR CONTROL CENTER</div><h2>नमस्ते, {user.displayName}</h2><p className="subheading">आपका क्लाउड वर्कस्पेस यहाँ से प्रबंधित होगा।</p></div><button className="button primary" onClick={() => setShowForm(v => !v)}>＋ नया कंप्यूटर</button></div>
           <div className="status-banner"><span className="status-icon">i</span><div><b>क्लाउड सर्वर अभी कनेक्ट नहीं है</b><p>आप खाता और कंप्यूटर कॉन्फ़िगरेशन तैयार कर सकते हैं। वास्तविक मशीन शुरू करने की सुविधा सर्वर प्रदाता जुड़ने के बाद उपलब्ध होगी। अभी कोई सर्वर शुल्क नहीं लग रहा है।</p></div><span className="status-pill">SETUP PHASE</span></div>
+          {remoteMachine && <RemoteDesktopSurface
+            title={remoteMachine.name}
+            connected={remoteConnected}
+            stream={remoteStream}
+            onInput={handleRemoteInput}
+            onDisconnect={disconnectRemoteDesktop}
+          />}
           <section className="account-panel">
             <div className="security-heading"><div><div className="eyebrow">ACCOUNT PROFILE</div><h3>प्रोफाइल और पासवर्ड</h3><p>अपना नाम अपडेट करें और जरूरत पड़ने पर पासवर्ड बदलें।</p></div></div>
             <form className="account-form" onSubmit={e => { e.preventDefault(); saveProfile(); }}>
