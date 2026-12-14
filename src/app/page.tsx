@@ -18,6 +18,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("मेरा क्लाउड कंप्यूटर");
   const [os, setOs] = useState("UBUNTU");
   const [cpu, setCpu] = useState(4);
