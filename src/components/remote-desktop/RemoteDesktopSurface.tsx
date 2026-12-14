@@ -36,6 +36,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
   const [fullScreen, setFullScreen] = useState(false);
   const [pictureInPicture, setPictureInPicture] = useState(false);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const [streamStatus, setStreamStatus] = useState("स्ट्रीम उपलब्ध नहीं");
 
   function releaseHeldKeys() {
     for (const key of heldKeysRef.current) onInput({ type: "key", action: "up", key });
@@ -100,7 +101,17 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
     if (!video) return;
     video.srcObject = stream;
     video.muted = !audioEnabled;
-    if (stream) void video.play().catch(() => undefined);
+    if (!stream) setStreamStatus("स्ट्रीम उपलब्ध नहीं");
+    else {
+      const tracks = stream.getVideoTracks();
+      setStreamStatus(tracks.length ? "वीडियो ट्रैक मिला · वीडियो लोड हो रहा है" : "वीडियो ट्रैक की प्रतीक्षा है");
+      const updateTracks = () => {
+        if (tracks.every(track => track.readyState === "ended")) setStreamStatus("वीडियो स्ट्रीम समाप्त हो गई");
+      };
+      tracks.forEach(track => track.addEventListener("ended", updateTracks));
+      void video.play().catch(() => setStreamStatus("वीडियो चलाने के लिए स्क्रीन पर टैप करें"));
+      return () => { tracks.forEach(track => track.removeEventListener("ended", updateTracks)); video.srcObject = null; };
+    }
     return () => { video.srcObject = null; };
   }, [stream, audioEnabled]);
 
@@ -196,6 +207,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
           <button type="button" onClick={() => { releaseHeldKeys(); onDisconnect(); }}>बंद करें</button>
         </div>
       </header>
+      {stream && <p className="remote-stream-status" role="status">{streamStatus}</p>}
       <div
         ref={surfaceRef}
         className={fit ? "remote-screen fit" : "remote-screen native"}
@@ -208,7 +220,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
         onPointerCancel={event => { if (activePointerRef.current?.id === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; } }}
         onContextMenu={event => event.preventDefault()}
       >
-        {stream ? <video ref={videoRef} className="remote-video" autoPlay playsInline muted={!audioEnabled} aria-label="वास्तविक रिमोट डेस्कटॉप स्ट्रीम" /> : <div className="remote-placeholder">
+        {stream ? <video ref={videoRef} className="remote-video" autoPlay playsInline muted={!audioEnabled} aria-label="वास्तविक रिमोट डेस्कटॉप स्ट्रीम" onLoadedMetadata={event => setStreamStatus(`वीडियो आकार: ${event.currentTarget.videoWidth} × ${event.currentTarget.videoHeight}`)} onPlaying={() => setStreamStatus("वास्तविक स्क्रीन स्ट्रीम चल रही है")} onWaiting={() => setStreamStatus("स्क्रीन स्ट्रीम बफर हो रही है")} onError={() => setStreamStatus("वीडियो स्ट्रीम में त्रुटि हुई")} /> : <div className="remote-placeholder">
           <span className="remote-screen-icon">▣</span>
           <strong>{connected ? "डेस्कटॉप स्ट्रीम की प्रतीक्षा है" : "रिमोट डेस्कटॉप कनेक्शन उपलब्ध नहीं"}</strong>
           <p>यह सतह केवल गेटवे से मिली वास्तविक स्क्रीन स्ट्रीम दिखाएगी। बिना गेटवे के कोई नकली डेस्कटॉप नहीं दिखाया जाता।</p>
