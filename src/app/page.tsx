@@ -62,13 +62,15 @@ export default function Home() {
   async function saveMachine() {
     setBusy(true); setMessage("");
     try {
-      const res = await fetch("/api/machines", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+      const endpoint = editingId ? "/api/machines/" + editingId : "/api/machines";
+      const res = await fetch(endpoint, {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, operatingSystem: os, cpuCores: cpu, memoryGb: ram, storageGb: storage, gpuClass: gpu })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "कॉन्फ़िगरेशन सेव नहीं हुआ");
-      setShowForm(false); setMessage(data.message); await loadMachines();
+      setShowForm(false); setEditingId(null); setMessage(data.message); await loadMachines();
     } catch (e) { setMessage(e instanceof Error ? e.message : "कुछ गलत हुआ।"); }
     finally { setBusy(false); }
   }
