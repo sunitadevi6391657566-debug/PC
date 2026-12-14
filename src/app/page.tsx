@@ -13,6 +13,11 @@ const statusText: Record<string, string> = {
   STOPPING: "बंद हो रहा है", STOPPED: "बंद", FAILED: "त्रुटि"
 };
 
+function formatUsageAmount(amountMinor: number, currency: string) {
+  const amount = (amountMinor / 100).toFixed(2);
+  return currency === "INR" ? "INR " + amount : (currency || "INR") + " " + amount;
+}
+
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [machines, setMachines] = useState<Machine[]>([]);
@@ -230,8 +235,8 @@ export default function Home() {
           </section>
           <section className="usage-panel">
             <div className="security-heading"><div><div className="eyebrow">VERIFIED RESOURCE METERING</div><h3>कंप्यूटर उपयोग और खर्च</h3><p>यहाँ केवल क्लाउड प्रदाता से प्राप्त वास्तविक उपयोग रिकॉर्ड दिखेंगे।</p></div></div>
-            <div className="usage-total"><span>रिकॉर्ड किए गए कुल शुल्क</span><strong>{new Intl.NumberFormat("en-IN", { style: "currency", currency: usageTotal.currency || "INR" }).format(usageTotal.amountMinor / 100)}</strong></div>
-            {usageRecords.length === 0 ? <div className="usage-empty"><b>अभी कोई उपयोग रिकॉर्ड नहीं है</b><p>जब वास्तविक क्लाउड प्रदाता जुड़ेगा और सत्यापित उपयोग डेटा देगा, तभी यहाँ उपयोग और शुल्क दिखाई देंगे। अभी कोई अनुमानित बिल नहीं बनाया गया है।</p></div> : <div className="usage-table-wrap"><table className="usage-table"><thead><tr><th>समय</th><th>CPU</th><th>GPU</th><th>स्टोरेज</th><th>शुल्क</th></tr></thead><tbody>{usageRecords.map(record => <tr key={record.id}><td>{new Date(record.measuredAt).toLocaleString("hi-IN")}</td><td>{record.cpuSeconds} सेकंड</td><td>{record.gpuSeconds} सेकंड</td><td>{record.storageGbHours.toFixed(2)} GB-घंटे</td><td>{new Intl.NumberFormat("en-IN", { style: "currency", currency: record.currency || "INR" }).format(record.amountMinor / 100)}</td></tr>)}</tbody></table></div>}
+            <div className="usage-total"><span>रिकॉर्ड किए गए कुल शुल्क</span><strong>{formatUsageAmount(usageTotal.amountMinor, usageTotal.currency)}</strong></div>
+            {usageRecords.length === 0 ? <div className="usage-empty"><b>अभी कोई उपयोग रिकॉर्ड नहीं है</b><p>जब वास्तविक क्लाउड प्रदाता जुड़ेगा और सत्यापित उपयोग डेटा देगा, तभी यहाँ उपयोग और शुल्क दिखाई देंगे। अभी कोई अनुमानित बिल नहीं बनाया गया है।</p></div> : <div className="usage-table-wrap"><table className="usage-table"><thead><tr><th>समय</th><th>CPU</th><th>GPU</th><th>स्टोरेज</th><th>शुल्क</th></tr></thead><tbody>{usageRecords.map(record => <tr key={record.id}><td>{new Date(record.measuredAt).toLocaleString("hi-IN")}</td><td>{record.cpuSeconds} सेकंड</td><td>{record.gpuSeconds} सेकंड</td><td>{record.storageGbHours.toFixed(2)} GB-घंटे</td><td>{formatUsageAmount(record.amountMinor, record.currency)}</td></tr>)}</tbody></table></div>}
             {usageNote && <p className="fine-print">{usageNote}</p>}
           </section>
           <section className="security-panel">
