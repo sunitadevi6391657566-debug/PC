@@ -181,6 +181,19 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
+  async function connectMachine(id: string) {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/machines/${id}/connect`, { method: "POST" });
+      const data = await res.json();
+      setMessage(data.error || "रिमोट डेस्कटॉप उपलब्ध नहीं है।");
+    } catch {
+      setMessage("कनेक्शन जाँचते समय नेटवर्क त्रुटि हुई।");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -263,6 +276,7 @@ export default function Home() {
               <button className="button secondary small" onClick={() => { setEditingId(m.id); setName(m.name); setOs(m.operatingSystem); setCpu(m.cpuCores); setRam(m.memoryGb); setStorage(m.storageGb); setGpu(m.gpuClass || "NONE"); setShowForm(true); }} disabled={busy || !["DRAFT", "STOPPED", "FAILED"].includes(m.status)}>बदलें</button>
               <button className="button ghost small" onClick={async () => { if (!window.confirm("क्या आप यह सेव की गई कॉन्फ़िगरेशन हटाना चाहते हैं?")) return; setBusy(true); try { const r = await fetch("/api/machines/" + m.id, { method: "DELETE" }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "हटाया नहीं जा सका।"); setMessage("कॉन्फ़िगरेशन हटा दी गई है।"); await loadMachines(); } catch (e) { setMessage(e instanceof Error ? e.message : "नेटवर्क त्रुटि।"); } finally { setBusy(false); } }} disabled={busy || !["DRAFT", "STOPPED", "FAILED"].includes(m.status)}>हटाएँ</button>
               <button className="button secondary small" onClick={() => startMachine(m.id)} disabled={busy || m.status === "CONNECTED"}>शुरू करें</button>
+              <button className="button primary small" onClick={() => connectMachine(m.id)} disabled={busy || !["READY", "CONNECTED"].includes(m.status)}>डेस्कटॉप खोलें</button>
             </div></article>)}</div>}
           <div className="dashboard-foot"><span>खाता: {user.email}</span><span>आपका डेटा आपके खाते से जुड़ा रहेगा।</span></div>
         </section>
