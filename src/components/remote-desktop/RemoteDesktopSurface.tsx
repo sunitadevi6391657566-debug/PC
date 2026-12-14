@@ -20,9 +20,10 @@ type Props = {
   onDisconnect: () => void;
   onReconnect?: () => void;
   reconnecting?: boolean;
+  sessionExpiresAt?: string | null;
 };
 
-export default function RemoteDesktopSurface({ title, connected, stream = null, onInput, onDisconnect, onReconnect, reconnecting = false }: Props) {
+export default function RemoteDesktopSurface({ title, connected, stream = null, onInput, onDisconnect, onReconnect, reconnecting = false, sessionExpiresAt = null }: Props) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
@@ -184,7 +185,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
   return (
     <section className="remote-workspace" aria-label="रिमोट डेस्कटॉप">
       <header className="remote-toolbar">
-        <div><strong>{title}</strong><span className={connected ? "remote-status online" : "remote-status"}>{connected ? "गेटवे कनेक्टेड" : "गेटवे उपलब्ध नहीं"}</span></div>
+        <div><strong>{title}</strong><span className={connected ? "remote-status online" : "remote-status"}>{connected ? "गेटवे कनेक्टेड" : "गेटवे उपलब्ध नहीं"}</span>{sessionExpiresAt && <span className="remote-expiry">सत्र समाप्ति: {new Date(sessionExpiresAt).toLocaleTimeString()}</span>}</div>
         <div className="remote-tools">
           <button type="button" onClick={() => setFit(value => !value)}>{fit ? "मूल आकार" : "स्क्रीन में फिट"}</button>
           <button type="button" onClick={() => setKeyboardOpen(value => !value)} aria-expanded={keyboardOpen}>कीबोर्ड</button>
