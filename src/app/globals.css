@@ -64,3 +64,6 @@
 .remote-keyboard-help{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
 .remote-footnote{font-size:10px;color:var(--muted);padding:0 14px 12px;margin:0}
 @media(max-width:600px){.remote-toolbar{align-items:flex-start;flex-direction:column}.remote-tools{width:100%}.remote-tools button{flex:1}.remote-screen.fit{min-height:230px}.remote-screen.native{min-height:360px}.remote-keyboard-help{align-items:flex-start;flex-direction:column}}
+
+.remote-video{display:block;width:100%;height:100%;object-fit:contain;background:#05080d;}
+.remote-screen:has(.remote-video){padding:0;overflow:hidden;}
