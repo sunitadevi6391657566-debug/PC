@@ -15,6 +15,7 @@ export type RemoteDesktopInput = {
 type Props = {
   title: string;
   connected: boolean;
+  inputReady?: boolean;
   stream?: MediaStream | null;
   onInput: (input: RemoteDesktopInput) => boolean;
   onDisconnect: () => void;
@@ -23,7 +24,7 @@ type Props = {
   sessionExpiresAt?: string | null;
 };
 
-export default function RemoteDesktopSurface({ title, connected, stream = null, onInput, onDisconnect, onReconnect, reconnecting = false, sessionExpiresAt = null }: Props) {
+export default function RemoteDesktopSurface({ title, connected, inputReady = false, stream = null, onInput, onDisconnect, onReconnect, reconnecting = false, sessionExpiresAt = null }: Props) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
@@ -38,6 +39,10 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [streamStatus, setStreamStatus] = useState("स्ट्रीम उपलब्ध नहीं");
   const [inputStatus, setInputStatus] = useState("इनपुट चैनल की प्रतीक्षा है");
+
+  useEffect(() => {
+    setInputStatus(inputReady ? "इनपुट चैनल तैयार है" : "इनपुट चैनल उपलब्ध नहीं");
+  }, [inputReady]);
 
   function releaseHeldKeys() {
     for (const key of heldKeysRef.current) onInput({ type: "key", action: "up", key });
@@ -59,6 +64,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
       heldKeysRef.current.delete(key);
     }
     const sent = onInput({ type: "key", action, key });
+    if (!sent && action === "down") heldKeysRef.current.delete(key);
     setInputStatus(sent ? "कीबोर्ड इनपुट भेजा गया" : "इनपुट चैनल उपलब्ध नहीं या व्यस्त है");
   }
 
@@ -211,7 +217,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
         </div>
       </header>
       {stream && <p className="remote-stream-status" role="status">{streamStatus}</p>}
-      <p className="remote-input-status" role="status">{inputStatus}</p>
+      <p className="remote-input-status" role="status" aria-live="polite">{inputStatus}</p>
       <div
         ref={surfaceRef}
         className={fit ? "remote-screen fit" : "remote-screen native"}
