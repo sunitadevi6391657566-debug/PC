@@ -221,7 +221,7 @@ export default function Home() {
   async function disconnectRemoteDesktop() {
     const client = remoteClient.current;
     const sessionId = remoteSessionId.current;
-    const machine = remoteMachine;
+    const machineId = remoteMachine?.id ?? remoteMachineId.current;
     if (remoteExpiryTimer.current) clearTimeout(remoteExpiryTimer.current);
     remoteExpiryTimer.current = null;
     remoteClient.current = null;
@@ -233,9 +233,9 @@ export default function Home() {
     setRemoteConnected(false);
     setRemoteMachine(null);
     setRemoteSessionExpiresAt(null);
-    if (machine && sessionId) {
+    if (machineId && sessionId) {
       try {
-        const response = await fetch(`/api/machines/${machine.id}/disconnect`, {
+        const response = await fetch(`/api/machines/${machineId}/disconnect`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ sessionId })
