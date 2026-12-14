@@ -74,6 +74,7 @@ export class RemoteDesktopWebRTCClient {
   ) {
     this.peer = peer;
     this.inputChannel = inputChannel;
+    this.inputChannel.bufferedAmountLowThreshold = 64 * 1024;
     this.onStream = onStream;
   }
 
@@ -145,7 +146,9 @@ export class RemoteDesktopWebRTCClient {
   }
 
   sendInput(input: RemoteDesktopInputMessage): boolean {
-    if (this.closed || this.inputChannel.readyState !== "open") return false;
+    if (this.closed || this.peer.connectionState !== "connected" || this.inputChannel.readyState !== "open") return false;
+    const bufferLimit = input.type === "pointer" && input.action === "move" ? 256 * 1024 : 1024 * 1024;
+    if (this.inputChannel.bufferedAmount > bufferLimit) return false;
     if (input.type === "pointer") {
       if (typeof input.x !== "number" || typeof input.y !== "number" ||
           !Number.isFinite(input.x) || !Number.isFinite(input.y) ||
@@ -171,6 +174,10 @@ export class RemoteDesktopWebRTCClient {
     this.peer.close();
     this.activeStream = null;
     this.onStream(null);
+  }
+
+  get inputReady(): boolean {
+    return !this.closed && this.peer.connectionState === "connected" && this.inputChannel.readyState === "open";
   }
 
   get connectionState(): RTCPeerConnectionState {
