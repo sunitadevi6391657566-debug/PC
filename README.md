@@ -41,6 +41,10 @@ Open `http://localhost:3000`.
 - `REMOTE_DESKTOP_GATEWAY_URL`: private HTTPS gateway control endpoint. It must implement `POST /v1/sessions` and `DELETE /v1/sessions/:sessionId`.
 - `REMOTE_DESKTOP_GATEWAY_SECRET`: private server-to-server bearer credential. Never put this value in browser code.
 
+## Linux machine agent architecture
+
+The secure Linux machine-agent lifecycle, enrollment security, control-message envelope, session-scoped input, real display capture requirements, and operational safeguards are specified in [`docs/linux-machine-agent-protocol.md`](docs/linux-machine-agent-protocol.md). This is an integration contract only; it is not an installed or running agent. The agent binary, one-time enrollment API/database, gateway control channel, and real capture/input backends still need implementation and deployment.
+
 ## Important limits at this stage
 
 This repository currently contains the application and control-plane foundation, not an operating cloud data centre. A real cloud computer cannot be provisioned or streamed until a provider adapter, compute infrastructure, secure remote-desktop gateway, persistent storage integration, and verified billing/metering are implemented and configured.
