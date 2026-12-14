@@ -88,3 +88,5 @@
 .remote-tools button:disabled{opacity:.45;cursor:not-allowed}
 
 .remote-expiry{font-size:10px;color:#8fa3bd}
+
+.remote-stream-status{margin:0;padding:7px 12px;background:#101e30;color:#b8c9dc;font-size:11px;border-top:1px solid var(--line);}
