@@ -382,6 +382,7 @@ export default function Home() {
 
   useEffect(() => {
     const closeAndRevoke = () => {
+      remoteConnectAttempt.current += 1;
       const machineId = remoteMachineId.current;
       const sessionId = remoteSessionId.current;
       remoteClient.current?.close();
