@@ -19,3 +19,11 @@ export const machineSchema = z.object({
   storageGb: z.number().int().min(20).max(4000),
   gpuClass: z.enum(["NONE", "GPU_STANDARD", "GPU_HIGH"]).default("NONE")
 });
+export const profileSchema = z.object({
+  displayName: z.string().trim().min(2).max(60)
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(10).max(128)
+});
