@@ -1,6 +1,6 @@
 import type { RemoteDesktopGateway, RemoteDesktopSession } from "@/lib/providers/remote-desktop";
 
-const SESSION_TTL_SECONDS = 60;
+const SESSION_TTL_SECONDS = 3600;
 
 function gatewayConfiguration() {
   const endpoint = process.env.REMOTE_DESKTOP_GATEWAY_URL;
