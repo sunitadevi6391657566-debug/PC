@@ -435,7 +435,7 @@ export default function Home() {
             onDisconnect={disconnectRemoteDesktop}
             onReconnect={() => connectMachine(remoteMachine.id)}
             reconnecting={busy}
-            expiresAt={remoteExpiresAt}
+            sessionExpiresAt={remoteExpiresAt}
           />}
           <section className="account-panel">
             <div className="security-heading"><div><div className="eyebrow">ACCOUNT PROFILE</div><h3>प्रोफाइल और पासवर्ड</h3><p>अपना नाम अपडेट करें और जरूरत पड़ने पर पासवर्ड बदलें।</p></div></div>
