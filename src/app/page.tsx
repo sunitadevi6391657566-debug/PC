@@ -6,7 +6,7 @@ import { RemoteDesktopWebRTCClient } from "@/lib/remote-desktop/webrtc-client";
 import { createGatewaySignalExchange } from "@/lib/remote-desktop/gateway-signaling";
 
 type User = { id: string; email: string; displayName: string };
-type Machine = { id: string; name: string; operatingSystem: string; cpuCores: number; memoryGb: number; storageGb: number; gpuClass: string | null; status: string; createdAt?: string };
+type Machine = { id: string; name: string; operatingSystem: string; cpuCores: number; memoryGb: number; storageGb: number; gpuClass: string | null; status: string; createdAt?: string; updatedAt?: string };
 type AccountSession = { id: string; createdAt: string; expiresAt: string; current: boolean };
 type UsageRecord = { id: string; machineId: string; measuredAt: string; cpuSeconds: number; gpuSeconds: number; storageGbHours: number; amountMinor: number; currency: string; source: string };
 
@@ -24,6 +24,7 @@ function formatUsageAmount(amountMinor: number, currency: string) {
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [machines, setMachines] = useState<Machine[]>([]);
+  const [machinesLoading, setMachinesLoading] = useState(false);
   const [sessions, setSessions] = useState<AccountSession[]>([]);
   const [securityBusy, setSecurityBusy] = useState(false);
   const [profileName, setProfileName] = useState("");
@@ -51,8 +52,20 @@ export default function Home() {
   const remoteSessionId = useRef<string | null>(null);
 
   async function loadMachines() {
-    const res = await fetch("/api/machines");
-    if (res.ok) { const data = await res.json(); setMachines(data.machines); }
+    setMachinesLoading(true);
+    try {
+      const res = await fetch("/api/machines", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "कंप्यूटर सूची लोड नहीं हो सकी।");
+      if (!Array.isArray(data.machines)) throw new Error("सर्वर से कंप्यूटर सूची का सही उत्तर नहीं मिला।");
+      setMachines(data.machines);
+      return true;
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "कंप्यूटर सूची लोड नहीं हो सकी।");
+      return false;
+    } finally {
+      setMachinesLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -186,6 +199,7 @@ export default function Home() {
       const res = await fetch(`/api/machines/${id}/start`, { method: "POST" });
       const data = await res.json();
       setMessage(data.error || data.message || "अनुरोध पूरा नहीं हुआ");
+      if (res.ok) await loadMachines();
     } catch { setMessage("नेटवर्क त्रुटि।"); }
     finally { setBusy(false); }
   }
@@ -366,9 +380,9 @@ export default function Home() {
             <p className="fine-print">ये आपकी पसंद की कॉन्फ़िगरेशन है, उपलब्ध सर्वर क्षमता या वास्तविक आवंटित संसाधन नहीं।</p>
             <button className="button primary" onClick={saveMachine} disabled={busy}>{editingId ? "बदलाव सुरक्षित करें" : "कॉन्फ़िगरेशन सुरक्षित करें"}</button>
           </div>}
-          <div className="machine-heading"><h3>आपके कंप्यूटर</h3><span>{machines.length} कॉन्फ़िगरेशन</span></div>
+          <div className="machine-heading"><h3>आपके कंप्यूटर</h3><div className="machine-list-tools"><span>{machines.length} कॉन्फ़िगरेशन</span><button className="button ghost small" onClick={loadMachines} disabled={machinesLoading}>{machinesLoading ? "अपडेट हो रहा है…" : "↻ सूची अपडेट करें"}</button></div></div>
           {machines.length === 0 ? <div className="empty-state"><div className="empty-icon">▣</div><h3>अभी कोई कंप्यूटर कॉन्फ़िगर नहीं है</h3><p>अपनी जरूरत के अनुसार CPU, RAM, स्टोरेज और ऑपरेटिंग सिस्टम चुनकर शुरुआत करें।</p><button className="button secondary" onClick={() => setShowForm(true)}>पहला कंप्यूटर बनाएँ</button></div> :
-            <div className="machine-list">{machines.map(m => <article className="machine-card" key={m.id}><div className="machine-symbol">▣</div><div className="machine-info"><h3>{m.name}</h3><p>{m.operatingSystem} · {m.cpuCores} CPU · {m.memoryGb} GB RAM · {m.storageGb} GB Disk</p><span className="machine-state">{statusText[m.status] || m.status}</span></div><div className="machine-actions">
+            <div className="machine-list">{machines.map(m => <article className="machine-card" key={m.id}><div className="machine-symbol">▣</div><div className="machine-info"><h3>{m.name}</h3><p>{m.operatingSystem} · {m.cpuCores} CPU · {m.memoryGb} GB RAM · {m.storageGb} GB Disk</p><span className="machine-state">{statusText[m.status] || m.status}</span>{m.updatedAt && <span className="machine-updated">अंतिम अपडेट: {new Date(m.updatedAt).toLocaleString("hi-IN")}</span>}</div><div className="machine-actions">
               <button className="button secondary small" onClick={() => { setEditingId(m.id); setName(m.name); setOs(m.operatingSystem); setCpu(m.cpuCores); setRam(m.memoryGb); setStorage(m.storageGb); setGpu(m.gpuClass || "NONE"); setShowForm(true); }} disabled={busy || !["DRAFT", "STOPPED", "FAILED"].includes(m.status)}>बदलें</button>
               <button className="button ghost small" onClick={async () => { if (!window.confirm("क्या आप यह सेव की गई कॉन्फ़िगरेशन हटाना चाहते हैं?")) return; setBusy(true); try { const r = await fetch("/api/machines/" + m.id, { method: "DELETE" }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "हटाया नहीं जा सका।"); setMessage("कॉन्फ़िगरेशन हटा दी गई है।"); await loadMachines(); } catch (e) { setMessage(e instanceof Error ? e.message : "नेटवर्क त्रुटि।"); } finally { setBusy(false); } }} disabled={busy || !["DRAFT", "STOPPED", "FAILED"].includes(m.status)}>हटाएँ</button>
               <button className="button secondary small" onClick={() => startMachine(m.id)} disabled={busy || m.status === "CONNECTED"}>शुरू करें</button>
