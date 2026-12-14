@@ -227,7 +227,7 @@ export default function Home() {
       if (!res.ok) throw new Error(data.error || "वास्तविक रिमोट सत्र नहीं बन सका।");
       const session = data.session as {
         sessionId: string; gatewayUrl: string; accessToken: string;
-        protocol: "WEBRTC" | "WEBSOCKET"; expiresAt: string;
+        protocol: "WEBRTC" | "WEBSOCKET"; expiresAt: string; iceServers?: RTCIceServer[];
       } | undefined;
       if (!session) throw new Error("गेटवे ने वैध सत्र विवरण नहीं लौटाया।");
       if (session.protocol !== "WEBRTC") {
@@ -245,6 +245,7 @@ export default function Home() {
       setRemoteConnected(false);
       const client = await RemoteDesktopWebRTCClient.connect({
         exchangeSignal: createGatewaySignalExchange(session.gatewayUrl, session.accessToken),
+        iceServers: session.iceServers,
         onStream: stream => setRemoteStream(stream),
         onConnectionState: state => {
           setRemoteConnected(state === "connected");
