@@ -33,6 +33,7 @@ export type RemoteDesktopWebRTCOptions = {
   iceServers?: RTCIceServer[];
   onStream: (stream: MediaStream | null) => void;
   onConnectionState?: (state: RTCPeerConnectionState) => void;
+  onInputChannelState?: (state: RTCDataChannelState) => void;
 };
 
 function waitForIceGatheringComplete(peer: RTCPeerConnection): Promise<void> {
@@ -92,6 +93,11 @@ export class RemoteDesktopWebRTCClient {
     peer.addEventListener("connectionstatechange", () => {
       options.onConnectionState?.(peer.connectionState);
     });
+    inputChannel.addEventListener("open", () => options.onInputChannelState?.("open"));
+    inputChannel.addEventListener("close", () => options.onInputChannelState?.("closed"));
+    inputChannel.addEventListener("closing", () => options.onInputChannelState?.("closing"));
+    inputChannel.addEventListener("error", () => options.onInputChannelState?.("closed"));
+    options.onInputChannelState?.(inputChannel.readyState);
 
     const negotiation = async () => {
       const offer = await peer.createOffer({
