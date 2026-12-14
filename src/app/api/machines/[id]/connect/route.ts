@@ -43,7 +43,8 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
         gatewayUrl: session.gatewayUrl,
         accessToken: session.accessToken,
         protocol: session.protocol,
-        expiresAt: session.expiresAt.toISOString()
+        expiresAt: session.expiresAt.toISOString(),
+        iceServers: session.iceServers
       }
     }, {
       headers: {
