@@ -13,7 +13,6 @@ export type RemoteDesktopSignalRequest = {
 
 export type RemoteDesktopSignalResponse = {
   answerSdp: string;
-  iceServers?: RTCIceServer[];
 };
 
 export type RemoteDesktopSignalExchange = (
@@ -22,6 +21,7 @@ export type RemoteDesktopSignalExchange = (
 
 export type RemoteDesktopWebRTCOptions = {
   exchangeSignal: RemoteDesktopSignalExchange;
+  iceServers?: RTCIceServer[];
   onStream: (stream: MediaStream) => void;
   onConnectionState?: (state: RTCPeerConnectionState) => void;
 };
@@ -65,7 +65,7 @@ export class RemoteDesktopWebRTCClient {
   }
 
   static async connect(options: RemoteDesktopWebRTCOptions) {
-    const peer = new RTCPeerConnection();
+    const peer = new RTCPeerConnection({ iceServers: options.iceServers });
     const inputChannel = peer.createDataChannel("remote-input", {
       ordered: true
     });
@@ -92,13 +92,6 @@ export class RemoteDesktopWebRTCClient {
 
       const signal = await options.exchangeSignal({ offerSdp: localSdp });
       if (!signal.answerSdp) throw new Error("Gateway returned no SDP answer.");
-
-      if (signal.iceServers?.length) {
-        // ICE servers must be supplied before negotiation. If the gateway
-        // returns them after the offer, the caller must configure them in
-        // its signaling contract before using this primitive.
-        throw new Error("Configure approved ICE servers before WebRTC negotiation.");
-      }
 
       await peer.setRemoteDescription({
         type: "answer",
