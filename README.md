@@ -12,7 +12,7 @@ CloudLink PC is being built as a browser-accessible cloud computing workspace. T
 - PostgreSQL data model using Prisma for users, sessions, virtual machine configurations, and metered usage.
 - Authenticated machine configuration API. Configurations are saved as drafts until a real compute provider is integrated.
 - Machine start/stop endpoints fail safely when no real provider adapter is available.
-- Remote desktop gateway contract and HTTP adapter create short-lived (60-second), machine-scoped browser sessions through a private server-to-server HTTPS endpoint. The connect endpoint checks ownership and machine readiness; gateway secrets remain server-side and responses are marked no-store.
+- Remote desktop gateway contract and HTTP adapter create short-lived (up to 60-minute), machine-scoped browser sessions through a private server-to-server HTTPS endpoint. The connect endpoint checks ownership and machine readiness; gateway secrets remain server-side and responses are marked no-store.
 - Browser WebRTC client supports real video tracks and a reliable remote-input data channel; input messages are typed and range-checked before sending. A separate signaling helper posts SDP offers to the gateway's authenticated `/v1/webrtc/offer` endpoint using a short-lived session token and no-store requests. The actual gateway must implement and secure that endpoint.
 - Machine cards include a desktop-launch control that is enabled only for READY or CONNECTED machine states.
 - Usage API displays only recorded provider measurements; it does not invent prices or resource usage.
