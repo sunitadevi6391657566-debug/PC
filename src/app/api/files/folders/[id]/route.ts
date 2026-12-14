@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 function validName(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0 &&
-    value.trim().length <= 80 && !/[\\/\\\\\\u0000-\\u001f]/.test(value);
+    value.trim().length <= 80 && !/[\/\\\u0000-\u001f]/.test(value);
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -31,7 +31,9 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   const { id } = await context.params;
   const folder = await prisma.workspaceFolder.findFirst({ where: { id, userId: user.id }, select: { id: true, _count: { select: { children: true } } } });
   if (!folder) return NextResponse.json({ error: "फ़ोल्डर नहीं मिला।" }, { status: 404 });
-  if (folder._count.children > 0) return NextResponse.json({ error: "पहले इसके अंदर के फ़ोल्डर हटाएँ; खाली फ़ोल्डर ही हटाया जा सकता है।" }, { status: 409 });
-  await prisma.workspaceFolder.delete({ where: { id } });
+  const deleted = await prisma.workspaceFolder.deleteMany({
+    where: { id, userId: user.id, children: { none: {} } }
+  });
+  if (deleted.count === 0) return NextResponse.json({ error: "पहले इसके अंदर के फ़ोल्डर हटाएँ; खाली फ़ोल्डर ही हटाया जा सकता है।" }, { status: 409 });
   return NextResponse.json({ ok: true, message: "खाली फ़ोल्डर हटा दिया गया है।" });
 }
