@@ -72,3 +72,10 @@ No billable infrastructure should be created without the owner's explicit approv
 - Run dependency, type, build, penetration, and disaster-recovery tests.
 
 GitHub stores the source code; it does not provide the virtual machines themselves.
+
+
+## Workspace file manager foundation
+
+The signed-in dashboard includes a per-user folder manager backed by the `WorkspaceFolder` Prisma model. Authenticated APIs support listing the current folder, creating nested folders, renaming folders, and deleting empty folders. Every operation checks the current account and folder ownership. Folder deletion is intentionally blocked while child folders remain.
+
+**Current limitation:** file-byte storage is not connected yet. The file manager does not invent sample files and does not claim uploads, downloads, copy/move, or storage usage are available. Those actions require a persistent storage provider and a secure storage adapter. Apply the updated Prisma schema to the configured PostgreSQL database (for example, review and run `npm run db:push` in the deployment environment) before using folder operations.
