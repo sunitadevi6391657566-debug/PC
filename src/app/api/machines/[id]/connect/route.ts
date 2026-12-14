@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { remoteDesktopGateway } from "@/lib/providers/http-remote-desktop-gateway";
 
 export const runtime = "nodejs";
 
@@ -28,9 +29,35 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     }, { status: 503 });
   }
 
-  // Fail closed until a reviewed gateway adapter is configured.
-  // Never manufacture a gateway URL, token, or connected state here.
-  return NextResponse.json({
-    error: "रिमोट डेस्कटॉप गेटवे अभी कॉन्फ़िगर नहीं है। कोई सत्र या एक्सेस टोकन जारी नहीं किया गया।"
-  }, { status: 503 });
+  try {
+    const session = await remoteDesktopGateway.createSession({
+      machineId: machine.id,
+      ownerId: user.id,
+      providerRef: machine.providerRef,
+      expiresInSeconds: 60
+    });
+
+    return NextResponse.json({
+      session: {
+        sessionId: session.sessionId,
+        gatewayUrl: session.gatewayUrl,
+        accessToken: session.accessToken,
+        protocol: session.protocol,
+        expiresAt: session.expiresAt.toISOString()
+      }
+    }, {
+      headers: {
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache"
+      }
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Gateway unavailable.";
+    const unconfigured = message.includes("not configured");
+    return NextResponse.json({
+      error: unconfigured
+        ? "रिमोट डेस्कटॉप गेटवे कॉन्फ़िगर नहीं है। कोई सत्र या टोकन जारी नहीं किया गया।"
+        : "रिमोट डेस्कटॉप गेटवे से सुरक्षित सत्र नहीं बन सका।"
+    }, { status: unconfigured ? 503 : 502 });
+  }
 }
