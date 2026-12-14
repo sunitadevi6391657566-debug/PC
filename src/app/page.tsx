@@ -222,8 +222,12 @@ export default function Home() {
     const client = remoteClient.current;
     const sessionId = remoteSessionId.current;
     const machine = remoteMachine;
+    if (remoteExpiryTimer.current) clearTimeout(remoteExpiryTimer.current);
+    remoteExpiryTimer.current = null;
     remoteClient.current = null;
     remoteSessionId.current = null;
+    remoteMachineId.current = null;
+    setRemoteExpiresAt(null);
     client?.close();
     setRemoteStream(null);
     setRemoteConnected(false);
@@ -277,6 +281,8 @@ export default function Home() {
       const machine = machines.find(item => item.id === id);
       if (!machine) throw new Error("कंप्यूटर की जानकारी उपलब्ध नहीं है।");
       setRemoteMachine({ id, name: machine.name });
+      remoteMachineId.current = id;
+      setRemoteExpiresAt(session.expiresAt);
       setRemoteStream(null);
       setRemoteConnected(false);
       const client = await RemoteDesktopWebRTCClient.connect({
@@ -292,11 +298,22 @@ export default function Home() {
         }
       });
       remoteClient.current = client;
+      if (Date.now() >= expiryTime) {
+        client.close();
+        throw new Error("रिमोट सत्र कनेक्शन बनते समय समाप्त हो गया। फिर से कनेक्ट करें।");
+      }
+      remoteExpiryTimer.current = setTimeout(() => {
+        void disconnectRemoteDesktop().finally(() => setMessage("रिमोट सत्र की समय-सीमा समाप्त हो गई। सुरक्षा के लिए कनेक्शन बंद कर दिया गया है।"));
+      }, Math.max(0, expiryTime - Date.now()));
       if (client.connectionState === "connected") setRemoteConnected(true);
       setMessage("गेटवे से WebRTC कनेक्शन स्थापित हो गया। वास्तविक स्क्रीन स्ट्रीम की प्रतीक्षा है।");
     } catch (e) {
       const sessionId = remoteSessionId.current;
       remoteSessionId.current = null;
+      remoteMachineId.current = null;
+      setRemoteExpiresAt(null);
+      if (remoteExpiryTimer.current) clearTimeout(remoteExpiryTimer.current);
+      remoteExpiryTimer.current = null;
       remoteClient.current?.close();
       remoteClient.current = null;
       setRemoteMachine(null);
@@ -315,9 +332,28 @@ export default function Home() {
     }
   }
 
-  useEffect(() => () => {
-    remoteClient.current?.close();
-    remoteClient.current = null;
+  useEffect(() => {
+    const closeAndRevoke = () => {
+      const machineId = remoteMachineId.current;
+      const sessionId = remoteSessionId.current;
+      remoteClient.current?.close();
+      remoteClient.current = null;
+      remoteSessionId.current = null;
+      remoteMachineId.current = null;
+      if (remoteExpiryTimer.current) clearTimeout(remoteExpiryTimer.current);
+      remoteExpiryTimer.current = null;
+      if (machineId && sessionId) {
+        void fetch(`/api/machines/${machineId}/disconnect`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId }), keepalive: true
+        }).catch(() => undefined);
+      }
+    };
+    window.addEventListener("pagehide", closeAndRevoke);
+    return () => {
+      window.removeEventListener("pagehide", closeAndRevoke);
+      closeAndRevoke();
+    };
   }, []);
 
   useEffect(() => {
@@ -399,6 +435,7 @@ export default function Home() {
             onDisconnect={disconnectRemoteDesktop}
             onReconnect={() => connectMachine(remoteMachine.id)}
             reconnecting={busy}
+            expiresAt={remoteExpiresAt}
           />}
           <section className="account-panel">
             <div className="security-heading"><div><div className="eyebrow">ACCOUNT PROFILE</div><h3>प्रोफाइल और पासवर्ड</h3><p>अपना नाम अपडेट करें और जरूरत पड़ने पर पासवर्ड बदलें।</p></div></div>
