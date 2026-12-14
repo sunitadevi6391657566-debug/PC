@@ -123,7 +123,7 @@ export default function Home() {
         <section className="dashboard">
           <div className="section-heading"><div><div className="eyebrow">YOUR CONTROL CENTER</div><h2>नमस्ते, {user.displayName}</h2><p className="subheading">आपका क्लाउड वर्कस्पेस यहाँ से प्रबंधित होगा।</p></div><button className="button primary" onClick={() => setShowForm(v => !v)}>＋ नया कंप्यूटर</button></div>
           <div className="status-banner"><span className="status-icon">i</span><div><b>क्लाउड सर्वर अभी कनेक्ट नहीं है</b><p>आप खाता और कंप्यूटर कॉन्फ़िगरेशन तैयार कर सकते हैं। वास्तविक मशीन शुरू करने की सुविधा सर्वर प्रदाता जुड़ने के बाद उपलब्ध होगी। अभी कोई सर्वर शुल्क नहीं लग रहा है।</p></div><span className="status-pill">SETUP PHASE</span></div>
-          {showForm && <div className="config-panel"><div className="section-heading"><div><div className="eyebrow">MACHINE CONFIGURATION</div><h3>कंप्यूटर की सेटिंग चुनें</h3></div><button className="icon-button" onClick={() => setShowForm(false)}>×</button></div>
+          {showForm && <div className="config-panel"><div className="section-heading"><div><div className="eyebrow">MACHINE CONFIGURATION</div><h3>{editingId ? "कंप्यूटर की सेटिंग बदलें" : "कंप्यूटर की सेटिंग चुनें"}</h3></div><button className="icon-button" onClick={() => { setShowForm(false); setEditingId(null); }}>×</button></div>
             <div className="config-grid">
               <label>कंप्यूटर का नाम<input value={name} onChange={e => setName(e.target.value)} maxLength={60} /></label>
               <label>ऑपरेटिंग सिस्टम<select value={os} onChange={e => setOs(e.target.value)}><option value="UBUNTU">Ubuntu Linux</option><option value="DEBIAN">Debian Linux</option><option value="WINDOWS">Windows (प्रदाता/लाइसेंस उपलब्ध होने पर)</option></select></label>
@@ -133,11 +133,15 @@ export default function Home() {
               <label>GPU विकल्प<select value={gpu} onChange={e => setGpu(e.target.value)}><option value="NONE">GPU नहीं</option><option value="GPU_STANDARD">Standard GPU (बाद में उपलब्ध)</option><option value="GPU_HIGH">High-performance GPU (बाद में उपलब्ध)</option></select></label>
             </div>
             <p className="fine-print">ये आपकी पसंद की कॉन्फ़िगरेशन है, उपलब्ध सर्वर क्षमता या वास्तविक आवंटित संसाधन नहीं।</p>
-            <button className="button primary" onClick={saveMachine} disabled={busy}>कॉन्फ़िगरेशन सुरक्षित करें</button>
+            <button className="button primary" onClick={saveMachine} disabled={busy}>{editingId ? "बदलाव सुरक्षित करें" : "कॉन्फ़िगरेशन सुरक्षित करें"}</button>
           </div>}
           <div className="machine-heading"><h3>आपके कंप्यूटर</h3><span>{machines.length} कॉन्फ़िगरेशन</span></div>
           {machines.length === 0 ? <div className="empty-state"><div className="empty-icon">▣</div><h3>अभी कोई कंप्यूटर कॉन्फ़िगर नहीं है</h3><p>अपनी जरूरत के अनुसार CPU, RAM, स्टोरेज और ऑपरेटिंग सिस्टम चुनकर शुरुआत करें।</p><button className="button secondary" onClick={() => setShowForm(true)}>पहला कंप्यूटर बनाएँ</button></div> :
-            <div className="machine-list">{machines.map(m => <article className="machine-card" key={m.id}><div className="machine-symbol">▣</div><div className="machine-info"><h3>{m.name}</h3><p>{m.operatingSystem} · {m.cpuCores} CPU · {m.memoryGb} GB RAM · {m.storageGb} GB Disk</p><span className="machine-state">{statusText[m.status] || m.status}</span></div><button className="button secondary small" onClick={() => startMachine(m.id)} disabled={busy || m.status === "CONNECTED"}>शुरू करें</button></article>)}</div>}
+            <div className="machine-list">{machines.map(m => <article className="machine-card" key={m.id}><div className="machine-symbol">▣</div><div className="machine-info"><h3>{m.name}</h3><p>{m.operatingSystem} · {m.cpuCores} CPU · {m.memoryGb} GB RAM · {m.storageGb} GB Disk</p><span className="machine-state">{statusText[m.status] || m.status}</span></div><div className="machine-actions">
+              <button className="button secondary small" onClick={() => { setEditingId(m.id); setName(m.name); setOs(m.operatingSystem); setCpu(m.cpuCores); setRam(m.memoryGb); setStorage(m.storageGb); setGpu(m.gpuClass || "NONE"); setShowForm(true); }} disabled={busy || !["DRAFT", "STOPPED", "FAILED"].includes(m.status)}>बदलें</button>
+              <button className="button ghost small" onClick={async () => { if (!window.confirm("क्या आप यह सेव की गई कॉन्फ़िगरेशन हटाना चाहते हैं?")) return; setBusy(true); try { const r = await fetch("/api/machines/" + m.id, { method: "DELETE" }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "हटाया नहीं जा सका।"); setMessage("कॉन्फ़िगरेशन हटा दी गई है।"); await loadMachines(); } catch (e) { setMessage(e instanceof Error ? e.message : "नेटवर्क त्रुटि।"); } finally { setBusy(false); } }} disabled={busy || !["DRAFT", "STOPPED", "FAILED"].includes(m.status)}>हटाएँ</button>
+              <button className="button secondary small" onClick={() => startMachine(m.id)} disabled={busy || m.status === "CONNECTED"}>शुरू करें</button>
+            </div></article>)}</div>}
           <div className="dashboard-foot"><span>खाता: {user.email}</span><span>आपका डेटा आपके खाते से जुड़ा रहेगा।</span></div>
         </section>
       )}
