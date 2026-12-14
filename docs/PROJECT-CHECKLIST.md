@@ -18,7 +18,7 @@ Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented i
 - [~] Main file manager interface (folder management is live in source; file operations await storage)
 - [x] Create folders, including nested folders
 - [x] List folders and navigate folder hierarchy
-- [ ] List actual files
+- [x] List registered file metadata from the authenticated account\n- [ ] List actual stored files after storage adapter is connected
 - [ ] Open/download files
 - [ ] Upload files
 - [x] Rename folders
@@ -27,8 +27,8 @@ Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented i
 - [ ] Search/filter files
 - [ ] File size and storage usage
 - [x] Per-account ownership checks for folder APIs
-- [ ] Secure file permissions/ownership for stored objects
-- [ ] Persistent storage adapter
+- [x] File metadata is scoped to the authenticated account\n- [ ] Secure file permissions/ownership for stored objects
+- [x] Provider-neutral file metadata schema and authenticated inventory API\n- [ ] Persistent storage adapter
 - [ ] Real file transfer endpoints
 
 ## 3. Cloud workspace controls
@@ -88,4 +88,4 @@ Status key: `[ ]` not done · `[~]` in progress / partial · `[x]` implemented i
 - [ ] Launch checks
 
 ## Current implementation note
-The workspace folder feature is implemented in the application source and uses PostgreSQL via Prisma. Before it can be used in a deployed environment, the operator must apply the updated Prisma schema to the configured database. File bytes are not stored yet: no sample files or fake upload/download success are shown. A real persistent storage adapter is still required.
+The workspace folder feature is implemented in the application source and uses PostgreSQL via Prisma. Before it can be used in a deployed environment, the operator must apply the updated Prisma schema to the configured database. File metadata is now modeled separately from file bytes and the authenticated inventory API lists only metadata owned by the signed-in account. File bytes are not stored yet: no sample files or fake upload/download success are shown. A real persistent storage adapter and transfer endpoints are still required.
