@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 type User = { id: string; email: string; displayName: string };
 type Machine = { id: string; name: string; operatingSystem: string; cpuCores: number; memoryGb: number; storageGb: number; gpuClass: string | null; status: string; createdAt?: string };
 type AccountSession = { id: string; createdAt: string; expiresAt: string; current: boolean };
+type UsageRecord = { id: string; machineId: string; measuredAt: string; cpuSeconds: number; gpuSeconds: number; storageGbHours: number; amountMinor: number; currency: string; source: string };
 
 const statusText: Record<string, string> = {
   DRAFT: "कॉन्फ़िगरेशन सुरक्षित", QUEUED: "कतार में", PROVISIONING: "सर्वर तैयार हो रहा है",
@@ -21,6 +22,9 @@ export default function Home() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [accountBusy, setAccountBusy] = useState(false);
+  const [usageRecords, setUsageRecords] = useState<UsageRecord[]>([]);
+  const [usageTotal, setUsageTotal] = useState({ amountMinor: 0, currency: "INR" });
+  const [usageNote, setUsageNote] = useState("");
   const [mode, setMode] = useState<"login" | "register">("register");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -47,6 +51,16 @@ export default function Home() {
   async function loadSessions() {
     const res = await fetch("/api/auth/sessions");
     if (res.ok) { const data = await res.json(); setSessions(data.sessions); }
+  }
+
+  async function loadUsage() {
+    const res = await fetch("/api/usage");
+    if (res.ok) {
+      const data = await res.json();
+      setUsageRecords(data.records);
+      setUsageTotal(data.total);
+      setUsageNote(data.note);
+    }
   }
 
   async function saveProfile() {
@@ -106,8 +120,12 @@ export default function Home() {
       setProfileName(user.displayName);
       loadMachines();
       loadSessions();
+      loadUsage();
     } else {
       setSessions([]);
+      setUsageRecords([]);
+      setUsageTotal({ amountMinor: 0, currency: "INR" });
+      setUsageNote("");
       setProfileName("");
     }
   }, [user]);
@@ -209,6 +227,12 @@ export default function Home() {
               <button className="button secondary small" onClick={changePassword} disabled={accountBusy || !currentPassword || newPassword.length < 10}>पासवर्ड बदलें</button>
               <p className="fine-print">पासवर्ड बदलने पर इस डिवाइस का लॉगिन चालू रहेगा और अन्य सभी डिवाइसों से लॉगआउट हो जाएगा।</p>
             </div>
+          </section>
+          <section className="usage-panel">
+            <div className="security-heading"><div><div className="eyebrow">VERIFIED RESOURCE METERING</div><h3>कंप्यूटर उपयोग और खर्च</h3><p>यहाँ केवल क्लाउड प्रदाता से प्राप्त वास्तविक उपयोग रिकॉर्ड दिखेंगे।</p></div></div>
+            <div className="usage-total"><span>रिकॉर्ड किए गए कुल शुल्क</span><strong>{new Intl.NumberFormat("en-IN", { style: "currency", currency: usageTotal.currency || "INR" }).format(usageTotal.amountMinor / 100)}</strong></div>
+            {usageRecords.length === 0 ? <div className="usage-empty"><b>अभी कोई उपयोग रिकॉर्ड नहीं है</b><p>जब वास्तविक क्लाउड प्रदाता जुड़ेगा और सत्यापित उपयोग डेटा देगा, तभी यहाँ उपयोग और शुल्क दिखाई देंगे। अभी कोई अनुमानित बिल नहीं बनाया गया है।</p></div> : <div className="usage-table-wrap"><table className="usage-table"><thead><tr><th>समय</th><th>CPU</th><th>GPU</th><th>स्टोरेज</th><th>शुल्क</th></tr></thead><tbody>{usageRecords.map(record => <tr key={record.id}><td>{new Date(record.measuredAt).toLocaleString("hi-IN")}</td><td>{record.cpuSeconds} सेकंड</td><td>{record.gpuSeconds} सेकंड</td><td>{record.storageGbHours.toFixed(2)} GB-घंटे</td><td>{new Intl.NumberFormat("en-IN", { style: "currency", currency: record.currency || "INR" }).format(record.amountMinor / 100)}</td></tr>)}</tbody></table></div>}
+            {usageNote && <p className="fine-print">{usageNote}</p>}
           </section>
           <section className="security-panel">
             <div className="security-heading"><div><div className="eyebrow">ACCOUNT SECURITY</div><h3>लॉगिन किए गए डिवाइस</h3><p>यहाँ आपके खाते के सक्रिय लॉगिन सत्र दिखाई देते हैं।</p></div><span className="session-count">{sessions.length} सक्रिय</span></div>
