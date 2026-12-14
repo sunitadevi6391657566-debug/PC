@@ -25,6 +25,9 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [machines, setMachines] = useState<Machine[]>([]);
   const [machinesLoading, setMachinesLoading] = useState(false);
+  const [machineSearch, setMachineSearch] = useState("");
+  const [machineStatusFilter, setMachineStatusFilter] = useState("ALL");
+  const [machineSort, setMachineSort] = useState("newest");
   const [sessions, setSessions] = useState<AccountSession[]>([]);
   const [securityBusy, setSecurityBusy] = useState(false);
   const [profileName, setProfileName] = useState("");
@@ -34,6 +37,7 @@ export default function Home() {
   const [usageRecords, setUsageRecords] = useState<UsageRecord[]>([]);
   const [usageTotal, setUsageTotal] = useState({ amountMinor: 0, currency: "INR" });
   const [usageNote, setUsageNote] = useState("");
+  const [usageLoading, setUsageLoading] = useState(false);
   const [mode, setMode] = useState<"login" | "register">("register");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -80,13 +84,20 @@ export default function Home() {
   }
 
   async function loadUsage() {
-    const res = await fetch("/api/usage");
-    if (res.ok) {
+    setUsageLoading(true);
+    try {
+      const res = await fetch("/api/usage", { cache: "no-store" });
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "उपयोग रिकॉर्ड लोड नहीं हो सके।");
+      if (!Array.isArray(data.records) || !data.total) throw new Error("उपयोग डेटा का उत्तर सही नहीं है।");
       setUsageRecords(data.records);
       setUsageTotal(data.total);
-      setUsageNote(data.note);
-    }
+      setUsageNote(data.note || "");
+      return true;
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "उपयोग रिकॉर्ड लोड नहीं हो सके।");
+      return false;
+    } finally { setUsageLoading(false); }
   }
 
   async function saveProfile() {
@@ -297,6 +308,15 @@ export default function Home() {
     remoteClient.current = null;
   }, []);
 
+  const normalizedMachineSearch = machineSearch.trim().toLocaleLowerCase();
+  const visibleMachines = machines
+    .filter(machine => machineStatusFilter === "ALL" || machine.status === machineStatusFilter)
+    .filter(machine => !normalizedMachineSearch || [machine.name, machine.operatingSystem, machine.status, machine.gpuClass || ""].some(value => value.toLocaleLowerCase().includes(normalizedMachineSearch)))
+    .sort((a, b) => machineSort === "name" ? a.name.localeCompare(b.name, "hi") : machineSort === "oldest" ? new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime() : new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  const readyMachineCount = machines.filter(machine => machine.status === "READY" || machine.status === "CONNECTED").length;
+  const stoppedMachineCount = machines.filter(machine => machine.status === "STOPPED" || machine.status === "DRAFT").length;
+  const failedMachineCount = machines.filter(machine => machine.status === "FAILED").length;
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -357,7 +377,7 @@ export default function Home() {
             </div>
           </section>
           <section className="usage-panel">
-            <div className="security-heading"><div><div className="eyebrow">VERIFIED RESOURCE METERING</div><h3>कंप्यूटर उपयोग और खर्च</h3><p>यहाँ केवल क्लाउड प्रदाता से प्राप्त वास्तविक उपयोग रिकॉर्ड दिखेंगे।</p></div></div>
+            <div className="security-heading"><div><div className="eyebrow">VERIFIED RESOURCE METERING</div><h3>कंप्यूटर उपयोग और खर्च</h3><p>यहाँ केवल क्लाउड प्रदाता से प्राप्त वास्तविक उपयोग रिकॉर्ड दिखेंगे।</p></div><button className="button ghost small" onClick={loadUsage} disabled={usageLoading}>{usageLoading ? "अपडेट हो रहा है…" : "↻ उपयोग अपडेट करें"}</button></div>
             <div className="usage-total"><span>रिकॉर्ड किए गए कुल शुल्क</span><strong>{formatUsageAmount(usageTotal.amountMinor, usageTotal.currency)}</strong></div>
             {usageRecords.length === 0 ? <div className="usage-empty"><b>अभी कोई उपयोग रिकॉर्ड नहीं है</b><p>जब वास्तविक क्लाउड प्रदाता जुड़ेगा और सत्यापित उपयोग डेटा देगा, तभी यहाँ उपयोग और शुल्क दिखाई देंगे। अभी कोई अनुमानित बिल नहीं बनाया गया है।</p></div> : <div className="usage-table-wrap"><table className="usage-table"><thead><tr><th>समय</th><th>CPU</th><th>GPU</th><th>स्टोरेज</th><th>शुल्क</th></tr></thead><tbody>{usageRecords.map(record => <tr key={record.id}><td>{new Date(record.measuredAt).toLocaleString("hi-IN")}</td><td>{record.cpuSeconds} सेकंड</td><td>{record.gpuSeconds} सेकंड</td><td>{record.storageGbHours.toFixed(2)} GB-घंटे</td><td>{formatUsageAmount(record.amountMinor, record.currency)}</td></tr>)}</tbody></table></div>}
             {usageNote && <p className="fine-print">{usageNote}</p>}
@@ -381,13 +401,14 @@ export default function Home() {
             <button className="button primary" onClick={saveMachine} disabled={busy}>{editingId ? "बदलाव सुरक्षित करें" : "कॉन्फ़िगरेशन सुरक्षित करें"}</button>
           </div>}
           <div className="machine-heading"><h3>आपके कंप्यूटर</h3><div className="machine-list-tools"><span>{machines.length} कॉन्फ़िगरेशन</span><button className="button ghost small" onClick={loadMachines} disabled={machinesLoading}>{machinesLoading ? "अपडेट हो रहा है…" : "↻ सूची अपडेट करें"}</button></div></div>
+          {machines.length > 0 && <><div className="machine-summary"><span>कुल <b>{machines.length}</b></span><span>तैयार <b>{readyMachineCount}</b></span><span>बंद / ड्राफ्ट <b>{stoppedMachineCount}</b></span><span>त्रुटि <b>{failedMachineCount}</b></span></div><div className="machine-filters"><label>कंप्यूटर खोजें<input value={machineSearch} onChange={e => setMachineSearch(e.target.value)} placeholder="नाम, OS या स्थिति" /></label><label>स्थिति<select value={machineStatusFilter} onChange={e => setMachineStatusFilter(e.target.value)}><option value="ALL">सभी स्थितियाँ</option>{Object.entries(statusText).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>क्रम<select value={machineSort} onChange={e => setMachineSort(e.target.value)}><option value="newest">नए पहले</option><option value="oldest">पुराने पहले</option><option value="name">नाम के अनुसार</option></select></label><button className="button ghost small" onClick={() => { setMachineSearch(""); setMachineStatusFilter("ALL"); setMachineSort("newest"); }}>फ़िल्टर साफ़ करें</button></div></>}
           {machines.length === 0 ? <div className="empty-state"><div className="empty-icon">▣</div><h3>अभी कोई कंप्यूटर कॉन्फ़िगर नहीं है</h3><p>अपनी जरूरत के अनुसार CPU, RAM, स्टोरेज और ऑपरेटिंग सिस्टम चुनकर शुरुआत करें।</p><button className="button secondary" onClick={() => setShowForm(true)}>पहला कंप्यूटर बनाएँ</button></div> :
-            <div className="machine-list">{machines.map(m => <article className="machine-card" key={m.id}><div className="machine-symbol">▣</div><div className="machine-info"><h3>{m.name}</h3><p>{m.operatingSystem} · {m.cpuCores} CPU · {m.memoryGb} GB RAM · {m.storageGb} GB Disk</p><span className="machine-state">{statusText[m.status] || m.status}</span>{m.updatedAt && <span className="machine-updated">अंतिम अपडेट: {new Date(m.updatedAt).toLocaleString("hi-IN")}</span>}</div><div className="machine-actions">
+            <>{visibleMachines.length === 0 ? <div className="empty-state"><h3>कोई मेल खाता कंप्यूटर नहीं मिला</h3><p>खोज शब्द या स्थिति फ़िल्टर बदलकर देखें।</p><button className="button secondary" onClick={() => { setMachineSearch(""); setMachineStatusFilter("ALL"); }}>फ़िल्टर साफ़ करें</button></div> : <div className="machine-list">{visibleMachines.map(m => <article className="machine-card" key={m.id}><div className="machine-symbol">▣</div><div className="machine-info"><h3>{m.name}</h3><p>{m.operatingSystem} · {m.cpuCores} CPU · {m.memoryGb} GB RAM · {m.storageGb} GB Disk</p><span className="machine-state">{statusText[m.status] || m.status}</span>{m.updatedAt && <span className="machine-updated">अंतिम अपडेट: {new Date(m.updatedAt).toLocaleString("hi-IN")}</span>}</div><div className="machine-actions">
               <button className="button secondary small" onClick={() => { setEditingId(m.id); setName(m.name); setOs(m.operatingSystem); setCpu(m.cpuCores); setRam(m.memoryGb); setStorage(m.storageGb); setGpu(m.gpuClass || "NONE"); setShowForm(true); }} disabled={busy || !["DRAFT", "STOPPED", "FAILED"].includes(m.status)}>बदलें</button>
               <button className="button ghost small" onClick={async () => { if (!window.confirm("क्या आप यह सेव की गई कॉन्फ़िगरेशन हटाना चाहते हैं?")) return; setBusy(true); try { const r = await fetch("/api/machines/" + m.id, { method: "DELETE" }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "हटाया नहीं जा सका।"); setMessage("कॉन्फ़िगरेशन हटा दी गई है।"); await loadMachines(); } catch (e) { setMessage(e instanceof Error ? e.message : "नेटवर्क त्रुटि।"); } finally { setBusy(false); } }} disabled={busy || !["DRAFT", "STOPPED", "FAILED"].includes(m.status)}>हटाएँ</button>
               <button className="button secondary small" onClick={() => startMachine(m.id)} disabled={busy || m.status === "CONNECTED"}>शुरू करें</button>
               <button className="button primary small" onClick={() => connectMachine(m.id)} disabled={busy || !["READY", "CONNECTED"].includes(m.status)}>डेस्कटॉप खोलें</button>
-            </div></article>)}</div>}
+            </div></article>)}</div>}</>
           <div className="dashboard-foot"><span>खाता: {user.email}</span><span>आपका डेटा आपके खाते से जुड़ा रहेगा।</span></div>
         </section>
       )}
