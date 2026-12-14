@@ -247,8 +247,8 @@ export default function Home() {
     }
   }
 
-  function handleRemoteInput(input: RemoteDesktopInput) {
-    remoteClient.current?.sendInput(input as Parameters<RemoteDesktopWebRTCClient["sendInput"]>[0]);
+  function handleRemoteInput(input: RemoteDesktopInput): boolean {
+    return remoteClient.current?.sendInput(input as Parameters<RemoteDesktopWebRTCClient["sendInput"]>[0]) ?? false;
   }
 
   async function connectMachine(id: string) {
