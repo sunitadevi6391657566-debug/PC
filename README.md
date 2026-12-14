@@ -1,26 +1,54 @@
 # CloudLink PC
 
-CloudLink PC is a cloud-hosted remote computing platform. Users access a real virtual computer through a browser on phones, tablets, laptops, and supported display devices.
+CloudLink PC is being built as a browser-accessible cloud computing workspace. The project uses cloud-server compute only; mobile phones are not pooled for RAM, storage, or processing.
 
-## Project scope
+## Current software foundation
 
-- Cloud-server compute only. Mobile-device RAM, storage, and phone pooling are explicitly out of scope.
-- No simulated machines, fabricated resource metrics, fake connection states, or mock billing.
-- The web application and control plane will be built first. Real compute provisioning and remote desktop access will be integrated in later phases.
-- No billable cloud infrastructure may be started without the user's explicit approval.
+- Next.js 15 application with a responsive Hindi-first workspace interface.
+- Account registration and login using bcrypt password hashes and secure, HTTP-only session cookies.
+- PostgreSQL data model using Prisma for users, sessions, virtual machine configurations, and metered usage.
+- Authenticated machine configuration API. Configurations are saved as drafts until a real compute provider is integrated.
+- Machine start/stop endpoints fail safely when no real provider adapter is available.
+- Usage API displays only recorded provider measurements; it does not invent prices or resource usage.
+- Provider adapter contract defines the real operations required for provisioning, status, stop, termination, and metering.
+- Health endpoint explicitly distinguishes application health from a running cloud computer.
 
-## Planned foundation
+## Run locally
 
-- Account authentication and authorization
-- User dashboard and machine configuration
-- Machine lifecycle and session state model
-- Usage and cost presentation designed around verified provider data
-- Provider-independent backend interfaces for later real infrastructure integrations
+1. Install Node.js 20 or newer and PostgreSQL.
+2. Copy `.env.example` to `.env`.
+3. Set `DATABASE_URL` to your PostgreSQL connection string.
+4. Set `AUTH_SECRET` to a long random secret (at least 32 characters).
+5. Install packages with `npm install`.
+6. Generate the Prisma client with `npm run db:generate`.
+7. Create/update the database schema with `npm run db:push`.
+8. Start the development server with `npm run dev`.
 
-## Truthful status model
+Open `http://localhost:3000`.
 
-A machine must not be shown as ready or connected until a real provider confirms that the virtual machine is running and the remote desktop gateway is reachable. Planned states include queued, provisioning, starting, ready, connected, stopping, stopped, and failed.
+## Environment variables
 
-## Development principles
+- `DATABASE_URL`: PostgreSQL connection string.
+- `AUTH_SECRET`: reserved application secret; session tokens are currently random, hashed server-side, and stored in the database.
+- `APP_URL`: canonical application URL for deployment.
+- `COMPUTE_PROVIDER_ENABLED`: keep `false` until a real provider adapter has been implemented, tested, and configured.
 
-Security, isolation, transparent pricing, persistent user data, and accurate resource metering are core requirements. GitHub stores the source code; it does not itself provide the computers that users will access.
+## Important limits at this stage
+
+This repository currently contains the application and control-plane foundation, not an operating cloud data centre. A real cloud computer cannot be provisioned or streamed until a provider adapter, compute infrastructure, secure remote-desktop gateway, persistent storage integration, and verified billing/metering are implemented and configured.
+
+Do not set `COMPUTE_PROVIDER_ENABLED=true` merely to make the UI appear active. The current start endpoint deliberately refuses to start a machine because no provider adapter exists. No simulated machine, fake connection state, fake usage, or fake bill is permitted.
+
+No billable infrastructure should be created without the owner's explicit approval.
+
+## Security and production checklist before public launch
+
+- Configure managed PostgreSQL, backups, TLS, secrets, monitoring, and an email verification/recovery provider.
+- Add rate limiting and abuse protection to authentication and public endpoints.
+- Add CSRF/origin protections appropriate to the final deployment topology.
+- Implement and security-review a real provider adapter and per-tenant isolation.
+- Implement a hardened remote desktop gateway with short-lived access credentials.
+- Implement provider-sourced metering, pricing, payment reconciliation, refunds, and invoices before charging users.
+- Run dependency, type, build, penetration, and disaster-recovery tests.
+
+GitHub stores the source code; it does not provide the virtual machines themselves.
