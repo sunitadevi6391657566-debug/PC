@@ -135,3 +135,5 @@
 .file-manager-result-count{margin:10px 0 0;color:var(--muted);font-size:10px}
 @media(max-width:760px){.file-search-form{grid-template-columns:1fr 1fr}.file-search-form label{grid-column:1/-1}.file-search-form input{grid-column:1/-1}.file-search-form .button{width:100%}.file-storage-summary>div{flex:1}.file-storage-summary>small{flex-basis:100%}}
 @media(max-width:420px){.file-search-form{grid-template-columns:1fr}.file-search-form label,.file-search-form input{grid-column:auto}}
+
+.file-load-more{display:block;min-width:180px;margin:12px auto 0}
