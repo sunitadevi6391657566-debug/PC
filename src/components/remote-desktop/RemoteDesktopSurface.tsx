@@ -60,7 +60,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
     };
   }, [connected, onInput]);
 
-  function sendPointer(event: PointerEvent<HTMLDivElement>, action: string) {
+  function sendPointer(event: PointerEvent<HTMLDivElement>, action: "down" | "up" | "move") {
     if (!connected) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
