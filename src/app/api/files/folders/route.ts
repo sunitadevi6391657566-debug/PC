@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 function validName(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0 &&
-    value.trim().length <= 80 && !/[\\/\\\\\\u0000-\\u001f]/.test(value);
+    value.trim().length <= 80 && !/[\/\\\u0000-\u001f]/.test(value);
 }
 
 export async function GET(request: Request) {
