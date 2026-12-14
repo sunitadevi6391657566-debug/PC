@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Folder = { id: string; name: string; parentId: string | null; createdAt: string; updatedAt: string; _count?: { children: number } };
-type Crumb = { id: string | null; name: string };
+type Crumb = { id: string | null; name: string };\ntype WorkspaceFile = { id: string; originalName: string; mimeType: string; sizeBytes: string; createdAt: string };
 
-export default function FileManager() {
-  const [folders, setFolders] = useState<Folder[]>([]);
+function formatBytes(value: string) {\n  const bytes = Number(value);\n  if (!Number.isFinite(bytes) || bytes < 0) return "आकार अज्ञात";\n  if (bytes < 1024) return bytes + " B";\n  const units = ["KB", "MB", "GB", "TB"];\n  let size = bytes / 1024;\n  let unit = 0;\n  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }\n  return size.toFixed(1) + " " + units[unit];\n}\n\nexport default function FileManager() {
+  const [folders, setFolders] = useState<Folder[]>([]);\n  const [files, setFiles] = useState<WorkspaceFile[]>([]);
   const [crumbs, setCrumbs] = useState<Crumb[]>([{ id: null, name: "मेरी फ़ाइलें" }]);
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -107,12 +107,18 @@ export default function FileManager() {
         <button className="button primary small" type="submit" disabled={busy || !name.trim()}>फ़ोल्डर बनाएँ</button>
       </form>
       {message && <p className="file-manager-note" aria-live="polite">{message}</p>}
-      {loading ? <div className="file-empty-state">फ़ोल्डर लोड हो रहे हैं…</div> : folders.length === 0 ?
-        <div className="file-empty-state"><b>यह फ़ोल्डर अभी खाली है</b><span>ऊपर से नया फ़ोल्डर बनाएँ। फ़ाइल अपलोड/डाउनलोड वास्तविक स्टोरेज सेवा जुड़ने पर सक्रिय होगा।</span></div> :
-        <div className="file-folder-list">{folders.map(folder => <article className="file-folder-item" key={folder.id}>
-          <button type="button" className="file-folder-open" onClick={() => openFolder(folder)} disabled={busy}><span className="file-folder-icon">▰</span><span><b>{folder.name}</b><small>{folder._count?.children ? folder._count.children + " अंदरूनी फ़ोल्डर" : "फ़ोल्डर"}</small></span></button>
-          <div className="file-folder-actions"><button type="button" className="button ghost small" onClick={() => renameFolder(folder)} disabled={busy}>नाम बदलें</button><button type="button" className="button ghost small danger-text" onClick={() => deleteFolder(folder)} disabled={busy}>हटाएँ</button></div>
-        </article>)}</div>}
+      {loading ? <div className="file-empty-state">फ़ोल्डर और फ़ाइलें लोड हो रही हैं…</div> : folders.length === 0 && files.length === 0 ?
+        <div className="file-empty-state"><b>यह फ़ोल्डर अभी खाली है</b><span>ऊपर से नया फ़ोल्डर बनाएँ। वास्तविक फ़ाइल अपलोड/डाउनलोड storage provider जुड़ने के बाद सक्रिय होगा।</span></div> :
+        <div className="file-folder-list">
+          {folders.map(folder => <article className="file-folder-item" key={folder.id}>
+            <button type="button" className="file-folder-open" onClick={() => openFolder(folder)} disabled={busy}><span className="file-folder-icon">▰</span><span><b>{folder.name}</b><small>{folder._count?.children ? folder._count.children + " अंदरूनी फ़ोल्डर" : "फ़ोल्डर"}</small></span></button>
+            <div className="file-folder-actions"><button type="button" className="button ghost small" onClick={() => renameFolder(folder)} disabled={busy}>नाम बदलें</button><button type="button" className="button ghost small danger-text" onClick={() => deleteFolder(folder)} disabled={busy}>हटाएँ</button></div>
+          </article>)}
+          {files.map(file => <article className="file-folder-item" key={file.id}>
+            <div className="file-folder-open"><span className="file-folder-icon">▤</span><span><b>{file.originalName}</b><small>{file.mimeType} · {formatBytes(file.sizeBytes)}</small></span></div>
+            <span className="file-file-date">{new Date(file.createdAt).toLocaleDateString("hi-IN")}</span>
+          </article>)}
+        </div>}
       <div className="file-storage-status"><span className="file-status-dot" /> फ़ोल्डर डेटाबेस सक्रिय · फ़ाइल-बाइट स्टोरेज अभी कॉन्फ़िगर नहीं</div>
     </section>
   );
