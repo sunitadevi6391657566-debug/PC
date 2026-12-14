@@ -15,6 +15,7 @@ export type RemoteDesktopInput = {
 type Props = {
   title: string;
   connected: boolean;
+  stream?: MediaStream | null;
   onInput: (input: RemoteDesktopInput) => void;
   onDisconnect: () => void;
 };
@@ -24,10 +25,19 @@ type Props = {
  * A verified gateway transport must provide the rendered desktop stream and
  * consume the input events; this component does not simulate a remote PC.
  */
-export default function RemoteDesktopSurface({ title, connected, onInput, onDisconnect }: Props) {
+export default function RemoteDesktopSurface({ title, connected, stream = null, onInput, onDisconnect }: Props) {
   const surfaceRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [fit, setFit] = useState(true);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.srcObject = stream;
+    if (stream) void video.play().catch(() => undefined);
+    return () => { video.srcObject = null; };
+  }, [stream]);
 
   useEffect(() => {
     const node = surfaceRef.current;
@@ -79,11 +89,11 @@ export default function RemoteDesktopSurface({ title, connected, onInput, onDisc
         onPointerUp={event => sendPointer(event, "up")}
         onContextMenu={event => event.preventDefault()}
       >
-        <div className="remote-placeholder">
+        {stream ? <video ref={videoRef} className="remote-video" autoPlay playsInline muted aria-label="वास्तविक रिमोट डेस्कटॉप स्ट्रीम" /> : <div className="remote-placeholder">
           <span className="remote-screen-icon">▣</span>
           <strong>{connected ? "डेस्कटॉप स्ट्रीम की प्रतीक्षा है" : "रिमोट डेस्कटॉप कनेक्शन उपलब्ध नहीं"}</strong>
-          <p>यह सतह वास्तविक स्क्रीन स्ट्रीम मिलने पर उसे दिखाने के लिए तैयार है। बिना गेटवे के कोई नकली डेस्कटॉप नहीं दिखाया जाता।</p>
-        </div>
+          <p>यह सतह केवल गेटवे से मिली वास्तविक स्क्रीन स्ट्रीम दिखाएगी। बिना गेटवे के कोई नकली डेस्कटॉप नहीं दिखाया जाता।</p>
+        </div>}
       </div>
       {keyboardOpen && <div className="remote-keyboard-help"><span>कंप्यूटर कीबोर्ड इस्तेमाल करने के लिए स्क्रीन पर टैप करें और टाइप करें।</span><button type="button" onClick={() => surfaceRef.current?.focus()}>स्क्रीन फोकस करें</button></div>}
       <p className="remote-footnote">माउस और कीबोर्ड इनपुट अभी केवल सुरक्षित गेटवे ट्रांसपोर्ट से जोड़ने के लिए तैयार हैं।</p>
