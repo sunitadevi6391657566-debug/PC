@@ -35,6 +35,7 @@ model User {
   machines     Machine[]
   sessions     UserSession[]
   folders      WorkspaceFolder[]
+  files         WorkspaceFile[]
 }
 
 model UserSession {
@@ -95,7 +96,26 @@ model WorkspaceFolder {
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   parent    WorkspaceFolder?  @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
   children  WorkspaceFolder[] @relation("FolderTree")
+  files     WorkspaceFile[]
 
   @@index([userId, parentId, name])
   @@index([parentId])
+}
+
+model WorkspaceFile {
+  id           String          @id @default(cuid())
+  userId       String
+  folderId     String?
+  objectKey    String          @unique
+  originalName String          @db.VarChar(255)
+  mimeType     String          @db.VarChar(160)
+  sizeBytes    BigInt
+  checksum     String?         @db.VarChar(128)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder       WorkspaceFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, folderId, originalName])
+  @@index([userId, createdAt])
 }
