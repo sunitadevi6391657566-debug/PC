@@ -31,6 +31,8 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
+  const [pictureInPicture, setPictureInPicture] = useState(false);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
   function releaseHeldKeys() {
     for (const key of heldKeysRef.current) onInput({ type: "key", action: "up", key });
@@ -105,7 +107,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
     onInput({ type: "pointer", action, x, y, button: event.button >= 0 ? event.button : 0 });
   }
 
-  async function toggleFullscreen() {
+  async function togglePictureInPicture() {\n    const video = videoRef.current;\n    if (!video || !stream || !("pictureInPictureEnabled" in document) || !document.pictureInPictureEnabled) return;\n    try {\n      if (document.pictureInPictureElement === video) await document.exitPictureInPicture();\n      else await video.requestPictureInPicture();\n    } catch {\n      // Picture-in-picture may be unavailable or blocked by the browser.\n    }\n  }\n\n  async function toggleFullscreen() {
     const target = surfaceRef.current;
     if (!target) return;
     try {
@@ -124,7 +126,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
           <button type="button" onClick={() => setFit(value => !value)}>{fit ? "मूल आकार" : "स्क्रीन में फिट"}</button>
           <button type="button" onClick={() => setKeyboardOpen(value => !value)} aria-expanded={keyboardOpen}>कीबोर्ड</button>
           <button type="button" onClick={() => setAudioEnabled(value => !value)} disabled={!stream} aria-pressed={audioEnabled}>{audioEnabled ? "आवाज़ बंद" : "आवाज़ चालू"}</button>
-          <button type="button" onClick={toggleFullscreen}>{fullScreen ? "फुल स्क्रीन बंद" : "फुल स्क्रीन"}</button>
+          <button type="button" onClick={togglePictureInPicture} disabled={!stream || !("pictureInPictureEnabled" in document) || !document.pictureInPictureEnabled} aria-pressed={pictureInPicture}>{pictureInPicture ? "फ्लोटिंग वीडियो बंद" : "फ्लोटिंग वीडियो"}</button>\n          <button type="button" onClick={toggleFullscreen}>{fullScreen ? "फुल स्क्रीन बंद" : "फुल स्क्रीन"}</button>
           <button type="button" onClick={() => { releaseHeldKeys(); onDisconnect(); }}>बंद करें</button>
         </div>
       </header>
