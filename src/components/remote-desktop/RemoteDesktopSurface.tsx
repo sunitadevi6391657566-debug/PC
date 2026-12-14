@@ -16,7 +16,7 @@ type Props = {
   title: string;
   connected: boolean;
   stream?: MediaStream | null;
-  onInput: (input: RemoteDesktopInput) => void;
+  onInput: (input: RemoteDesktopInput) => boolean;
   onDisconnect: () => void;
   onReconnect?: () => void;
   reconnecting?: boolean;
@@ -37,6 +37,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
   const [pictureInPicture, setPictureInPicture] = useState(false);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [streamStatus, setStreamStatus] = useState("स्ट्रीम उपलब्ध नहीं");
+  const [inputStatus, setInputStatus] = useState("इनपुट चैनल की प्रतीक्षा है");
 
   function releaseHeldKeys() {
     for (const key of heldKeysRef.current) onInput({ type: "key", action: "up", key });
@@ -57,7 +58,8 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
     } else {
       heldKeysRef.current.delete(key);
     }
-    onInput({ type: "key", action, key });
+    const sent = onInput({ type: "key", action, key });
+    setInputStatus(sent ? "कीबोर्ड इनपुट भेजा गया" : "इनपुट चैनल उपलब्ध नहीं या व्यस्त है");
   }
 
   useEffect(() => {
@@ -168,7 +170,8 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
     const active = activePointerRef.current;
     const button = event.button >= 0 ? event.button : active?.button ?? 0;
     if (active) activePointerRef.current = { ...active, x, y, button };
-    onInput({ type: "pointer", action, x, y, button });
+    const sent = onInput({ type: "pointer", action, x, y, button });
+    if (action !== "move" || !sent) setInputStatus(sent ? "माउस इनपुट भेजा गया" : "माउस इनपुट नहीं भेजा जा सका");
   }
 
   async function togglePictureInPicture() {
@@ -208,6 +211,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
         </div>
       </header>
       {stream && <p className="remote-stream-status" role="status">{streamStatus}</p>}
+      <p className="remote-input-status" role="status">{inputStatus}</p>
       <div
         ref={surfaceRef}
         className={fit ? "remote-screen fit" : "remote-screen native"}
@@ -216,8 +220,8 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
         aria-label="रिमोट कंप्यूटर स्क्रीन"
         onPointerDown={event => { event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); activePointerRef.current = { id: event.pointerId, x: 0, y: 0, button: event.button >= 0 ? event.button : 0 }; sendPointer(event, "down"); }}
         onPointerMove={event => { if (activePointerRef.current?.id === event.pointerId) sendPointer(event, "move"); }}
-        onPointerUp={event => { if (activePointerRef.current?.id === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; } }}
-        onPointerCancel={event => { if (activePointerRef.current?.id === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; } }}
+        onPointerUp={event => { if (activePointerRef.current?.id === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); } }}
+        onPointerCancel={event => { if (activePointerRef.current?.id === event.pointerId) { sendPointer(event, "up"); activePointerRef.current = null; if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); } }}
         onContextMenu={event => event.preventDefault()}
       >
         {stream ? <video ref={videoRef} className="remote-video" autoPlay playsInline muted={!audioEnabled} aria-label="वास्तविक रिमोट डेस्कटॉप स्ट्रीम" onLoadedMetadata={event => setStreamStatus(`वीडियो आकार: ${event.currentTarget.videoWidth} × ${event.currentTarget.videoHeight}`)} onPlaying={() => setStreamStatus("वास्तविक स्क्रीन स्ट्रीम चल रही है")} onWaiting={() => setStreamStatus("स्क्रीन स्ट्रीम बफर हो रही है")} onError={() => setStreamStatus("वीडियो स्ट्रीम में त्रुटि हुई")} /> : <div className="remote-placeholder">
