@@ -12,7 +12,7 @@ CloudLink PC is being built as a browser-accessible cloud computing workspace. T
 - PostgreSQL data model using Prisma for users, sessions, virtual machine configurations, and metered usage.
 - Authenticated machine configuration API. Configurations are saved as drafts until a real compute provider is integrated.
 - Machine start/stop endpoints fail safely when no real provider adapter is available.
-- Remote desktop gateway contract defines short-lived, machine-scoped browser sessions; the connect endpoint checks ownership and machine readiness and fails closed until a reviewed gateway adapter is configured.
+- Remote desktop gateway contract and HTTP adapter create short-lived (60-second), machine-scoped browser sessions through a private server-to-server HTTPS endpoint. The connect endpoint checks ownership and machine readiness; gateway secrets remain server-side and responses are marked no-store.
 - A transport-independent remote desktop surface provides responsive mobile/desktop workspace framing and pointer/keyboard event hooks, and can render an actual MediaStream supplied by a verified gateway controller. It intentionally does not render a fake screen or claim a live session without a real stream.
 - Machine cards include a desktop-launch control that is enabled only for READY or CONNECTED machine states.
 - Usage API displays only recorded provider measurements; it does not invent prices or resource usage.
@@ -38,6 +38,8 @@ Open `http://localhost:3000`.
 - `AUTH_SECRET`: reserved application secret; session tokens are currently random, hashed server-side, and stored in the database.
 - `APP_URL`: canonical application URL for deployment.
 - `COMPUTE_PROVIDER_ENABLED`: keep `false` until a real provider adapter has been implemented, tested, and configured.
+- `REMOTE_DESKTOP_GATEWAY_URL`: private HTTPS gateway control endpoint. It must implement `POST /v1/sessions` and `DELETE /v1/sessions/:sessionId`.
+- `REMOTE_DESKTOP_GATEWAY_SECRET`: private server-to-server bearer credential. Never put this value in browser code.
 
 ## Important limits at this stage
 
@@ -53,7 +55,7 @@ No billable infrastructure should be created without the owner's explicit approv
 - Add rate limiting and abuse protection to authentication and public endpoints.
 - Add CSRF/origin protections appropriate to the final deployment topology.
 - Implement and security-review a real provider adapter and per-tenant isolation.
-- Implement a hardened remote desktop gateway with short-lived, single-purpose access credentials, session revocation, origin restrictions, and clipboard/file-transfer controls.
+- Implement a hardened remote desktop gateway matching the HTTP adapter contract. `POST /v1/sessions` receives `{ machineId, ownerId, providerRef, expiresInSeconds }` and must return `{ gatewayUrl, accessToken, protocol, sessionId, expiresAt }`; `DELETE /v1/sessions/:sessionId` revokes it. Enforce ownership, single-purpose short-lived credentials, origin restrictions, rate limits, audit logs, and clipboard/file-transfer controls.
 - Connect the browser UI to the gateway using a supported WebRTC or WebSocket transport, with keyboard, pointer, resize, reconnect, and mobile touch handling.
 - Implement provider-sourced metering, pricing, payment reconciliation, refunds, and invoices before charging users.
 - Run dependency, type, build, penetration, and disaster-recovery tests.
