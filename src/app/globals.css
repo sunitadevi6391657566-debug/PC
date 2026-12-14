@@ -19,3 +19,14 @@
 .session-details b{font-size:11px;color:#e4edf9}
 .session-details span{font-size:10px;color:var(--muted)}
 @media(max-width:760px){.security-panel{padding:16px}.session-item{align-items:flex-start}.session-details span{overflow-wrap:anywhere}.current-session{font-size:9px}}
+
+.account-panel{border:1px solid #30445d;border-radius:13px;padding:20px;background:#0b1727;margin:0 0 18px}
+.account-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.account-form label{display:grid;gap:7px;color:var(--muted);font-size:11px}
+.account-form input{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#0d192a;color:var(--text);outline:none}
+.account-form input:focus{border-color:var(--cyan)}
+.account-form input[readonly]{opacity:.7;cursor:not-allowed}
+.password-form{border-top:1px solid var(--line);margin-top:17px;padding-top:17px}
+.password-form .fine-print{grid-column:1/-1;margin:0}
+.account-form button{justify-self:start}
+@media(max-width:760px){.account-panel{padding:16px}.account-form{grid-template-columns:1fr}.account-form button{width:100%}}
