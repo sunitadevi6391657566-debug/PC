@@ -23,6 +23,12 @@ export async function createSession(userId: string) {
   });
 }
 
+export async function getCurrentSessionTokenHash() {
+  const jar = await cookies();
+  const token = jar.get(COOKIE_NAME)?.value;
+  return token ? hashToken(token) : null;
+}
+
 export async function getCurrentUser() {
   const jar = await cookies();
   const token = jar.get(COOKIE_NAME)?.value;
