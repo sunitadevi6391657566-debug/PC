@@ -1,0 +1,119 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Folder = { id: string; name: string; parentId: string | null; createdAt: string; updatedAt: string; _count?: { children: number } };
+type Crumb = { id: string | null; name: string };
+
+export default function FileManager() {
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [crumbs, setCrumbs] = useState<Crumb[]>([{ id: null, name: "मेरी फ़ाइलें" }]);
+  const [name, setName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const current = crumbs[crumbs.length - 1];
+
+  const load = useCallback(async (parentId: string | null) => {
+    setLoading(true);
+    try {
+      const query = parentId ? "?parentId=" + encodeURIComponent(parentId) : "";
+      const response = await fetch("/api/files/folders" + query, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "फ़ोल्डर सूची नहीं खुल सकी।");
+      setFolders(Array.isArray(data.folders) ? data.folders : []);
+      setMessage(data.storage?.message || "");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "फ़ोल्डर सूची नहीं खुल सकी।");
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(null); }, [load]);
+
+  async function createFolder(event: React.FormEvent) {
+    event.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/files/folders", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, parentId: current.id })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "फ़ोल्डर नहीं बन सका।");
+      setName("");
+      setMessage(data.message);
+      await load(current.id);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "फ़ोल्डर नहीं बन सका।"); }
+    finally { setBusy(false); }
+  }
+
+  async function renameFolder(folder: Folder) {
+    const nextName = window.prompt("नया फ़ोल्डर नाम", folder.name);
+    if (nextName === null || nextName.trim() === folder.name) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/files/folders/" + folder.id, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: nextName })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "नाम नहीं बदला जा सका।");
+      setMessage(data.message);
+      await load(current.id);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "नाम नहीं बदला जा सका।"); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteFolder(folder: Folder) {
+    if (!window.confirm('"' + folder.name + '" फ़ोल्डर हटाएँ? केवल खाली फ़ोल्डर हटेगा।')) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/files/folders/" + folder.id, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "फ़ोल्डर नहीं हटाया जा सका।");
+      setMessage(data.message);
+      await load(current.id);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "फ़ोल्डर नहीं हटाया जा सका।"); }
+    finally { setBusy(false); }
+  }
+
+  function openFolder(folder: Folder) {
+    setCrumbs(previous => [...previous, { id: folder.id, name: folder.name }]);
+    void load(folder.id);
+  }
+
+  function goTo(index: number) {
+    const next = crumbs.slice(0, index + 1);
+    setCrumbs(next);
+    void load(next[next.length - 1].id);
+  }
+
+  return (
+    <section className="file-manager-panel">
+      <div className="security-heading">
+        <div><div className="eyebrow">CLOUD WORKSPACE STORAGE</div><h3>फ़ाइल मैनेजर</h3><p>अपने क्लाउड वर्कस्पेस के फ़ोल्डर बनाएँ और व्यवस्थित करें।</p></div>
+        <span className="session-count">सुरक्षित खाता</span>
+      </div>
+      <nav className="file-breadcrumbs" aria-label="फ़ोल्डर पथ">
+        {crumbs.map((crumb, index) => <span key={crumb.id || "root"}>
+          {index > 0 && <span className="file-crumb-separator">/</span>}
+          <button type="button" onClick={() => goTo(index)} disabled={busy || index === crumbs.length - 1}>{crumb.name}</button>
+        </span>)}
+      </nav>
+      <form className="file-create-form" onSubmit={createFolder}>
+        <label htmlFor="new-workspace-folder">नया फ़ोल्डर</label>
+        <input id="new-workspace-folder" value={name} onChange={event => setName(event.target.value)} maxLength={80} placeholder="जैसे Documents" disabled={busy} />
+        <button className="button primary small" type="submit" disabled={busy || !name.trim()}>फ़ोल्डर बनाएँ</button>
+      </form>
+      {message && <p className="file-manager-note" aria-live="polite">{message}</p>}
+      {loading ? <div className="file-empty-state">फ़ोल्डर लोड हो रहे हैं…</div> : folders.length === 0 ?
+        <div className="file-empty-state"><b>यह फ़ोल्डर अभी खाली है</b><span>ऊपर से नया फ़ोल्डर बनाएँ। फ़ाइल अपलोड/डाउनलोड वास्तविक स्टोरेज सेवा जुड़ने पर सक्रिय होगा।</span></div> :
+        <div className="file-folder-list">{folders.map(folder => <article className="file-folder-item" key={folder.id}>
+          <button type="button" className="file-folder-open" onClick={() => openFolder(folder)} disabled={busy}><span className="file-folder-icon">▰</span><span><b>{folder.name}</b><small>{folder._count?.children ? folder._count.children + " अंदरूनी फ़ोल्डर" : "फ़ोल्डर"}</small></span></button>
+          <div className="file-folder-actions"><button type="button" className="button ghost small" onClick={() => renameFolder(folder)} disabled={busy}>नाम बदलें</button><button type="button" className="button ghost small danger-text" onClick={() => deleteFolder(folder)} disabled={busy}>हटाएँ</button></div>
+        </article>)}</div>}
+      <div className="file-storage-status"><span className="file-status-dot" /> फ़ोल्डर डेटाबेस सक्रिय · फ़ाइल-बाइट स्टोरेज अभी कॉन्फ़िगर नहीं</div>
+    </section>
+  );
+}
