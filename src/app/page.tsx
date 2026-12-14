@@ -54,6 +54,7 @@ export default function Home() {
   const [remoteMachine, setRemoteMachine] = useState<{ id: string; name: string } | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [remoteConnected, setRemoteConnected] = useState(false);
+  const [remoteInputReady, setRemoteInputReady] = useState(false);
   const [remoteSessionExpiresAt, setRemoteSessionExpiresAt] = useState<string | null>(null);
   const remoteClient = useRef<RemoteDesktopWebRTCClient | null>(null);
   const remoteSessionId = useRef<string | null>(null);
@@ -231,6 +232,7 @@ export default function Home() {
     client?.close();
     setRemoteStream(null);
     setRemoteConnected(false);
+    setRemoteInputReady(false);
     setRemoteMachine(null);
     setRemoteSessionExpiresAt(null);
     if (machineId && sessionId) {
@@ -285,14 +287,17 @@ export default function Home() {
       setRemoteExpiresAt(session.expiresAt);
       setRemoteStream(null);
       setRemoteConnected(false);
+      setRemoteInputReady(false);
       const client = await RemoteDesktopWebRTCClient.connect({
         exchangeSignal: createGatewaySignalExchange(session.gatewayUrl, session.accessToken),
         iceServers: session.iceServers,
         onStream: stream => setRemoteStream(stream),
+        onInputChannelState: state => setRemoteInputReady(state === "open"),
         onConnectionState: state => {
           setRemoteConnected(state === "connected");
           if (state === "failed" || state === "closed") {
             setRemoteStream(null);
+            setRemoteInputReady(false);
             setMessage("रिमोट डेस्कटॉप कनेक्शन समाप्त हो गया।");
           }
         }
@@ -319,6 +324,7 @@ export default function Home() {
       setRemoteMachine(null);
       setRemoteStream(null);
       setRemoteConnected(false);
+      setRemoteInputReady(false);
       setRemoteSessionExpiresAt(null);
       if (sessionId) {
         await fetch(`/api/machines/${id}/disconnect`, {
@@ -430,6 +436,7 @@ export default function Home() {
           {remoteMachine && <RemoteDesktopSurface
             title={remoteMachine.name}
             connected={remoteConnected}
+            inputReady={remoteInputReady}
             stream={remoteStream}
             onInput={handleRemoteInput}
             onDisconnect={disconnectRemoteDesktop}
