@@ -22,6 +22,7 @@ export default function FileManager() {
   const [files, setFiles] = useState<WorkspaceFile[]>([]);
   const [crumbs, setCrumbs] = useState<Crumb[]>([{ id: null, name: "मेरी फ़ाइलें" }]);
   const [name, setName] = useState("");
+  const [moveTargets, setMoveTargets] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -97,6 +98,40 @@ export default function FileManager() {
     finally { setBusy(false); }
   }
 
+  async function updateFile(file: WorkspaceFile, changes: { originalName?: string; folderId?: string | null }) {
+    setBusy(true);
+    try {
+      const response = await fetch("/api/files/" + encodeURIComponent(file.id), {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "फ़ाइल अपडेट नहीं हो सकी।");
+      setMessage(data.message);
+      await load(current.id);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "फ़ाइल अपडेट नहीं हो सकी।"); }
+    finally { setBusy(false); }
+  }
+
+  async function renameFile(file: WorkspaceFile) {
+    const nextName = window.prompt("नया फ़ाइल नाम", file.originalName);
+    if (nextName === null || nextName.trim() === file.originalName) return;
+    await updateFile(file, { originalName: nextName });
+  }
+
+  async function deleteFile(file: WorkspaceFile) {
+    if (!window.confirm('"' + file.originalName + '" का फ़ाइल रिकॉर्ड हटाएँ? स्टोरेज अभी जुड़ा नहीं है; यह केवल डेटाबेस मेटाडेटा हटाएगा।')) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/files/" + encodeURIComponent(file.id), { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "फ़ाइल रिकॉर्ड नहीं हटाया जा सका।");
+      setMessage(data.message);
+      await load(current.id);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "फ़ाइल रिकॉर्ड नहीं हटाया जा सका।"); }
+    finally { setBusy(false); }
+  }
+
   function openFolder(folder: Folder) {
     setCrumbs(previous => [...previous, { id: folder.id, name: folder.name }]);
     void load(folder.id);
@@ -135,7 +170,20 @@ export default function FileManager() {
           </article>)}
           {files.map(file => <article className="file-folder-item" key={file.id}>
             <div className="file-folder-open"><span className="file-folder-icon">▤</span><span><b>{file.originalName}</b><small>{file.mimeType} · {formatBytes(file.sizeBytes)}</small></span></div>
-            <span className="file-file-date">{new Date(file.createdAt).toLocaleDateString("hi-IN")}</span>
+            <div className="file-folder-actions">
+              <span className="file-file-date">{new Date(file.createdAt).toLocaleDateString("hi-IN")}</span>
+              <button type="button" className="button ghost small" onClick={() => renameFile(file)} disabled={busy}>नाम बदलें</button>
+              <select aria-label={file.originalName + " का लक्ष्य फ़ोल्डर"} value={moveTargets[file.id] ?? ""} onChange={event => setMoveTargets(previous => ({ ...previous, [file.id]: event.target.value }))} disabled={busy}>
+                <option value="">फ़ोल्डर चुनें</option>
+                <option value="__root__">मुख्य फ़ोल्डर</option>
+                {folders.filter(folder => folder.id !== current.id).map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+              </select>
+              <button type="button" className="button ghost small" onClick={() => {
+                const target = moveTargets[file.id];
+                if (target) void updateFile(file, { folderId: target === "__root__" ? null : target });
+              }} disabled={busy || !moveTargets[file.id]}>मूव</button>
+              <button type="button" className="button ghost small danger-text" onClick={() => deleteFile(file)} disabled={busy}>हटाएँ</button>
+            </div>
           </article>)}
         </div>}
       <div className="file-storage-status"><span className="file-status-dot" /> फ़ोल्डर/मेटाडेटा डेटाबेस · वास्तविक फ़ाइल स्टोरेज अभी कॉन्फ़िगर नहीं</div>
