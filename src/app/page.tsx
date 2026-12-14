@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import RemoteDesktopSurface, { type RemoteDesktopInput } from "@/components/remote-desktop/RemoteDesktopSurface";
 import { RemoteDesktopWebRTCClient } from "@/lib/remote-desktop/webrtc-client";
 import { createGatewaySignalExchange } from "@/lib/remote-desktop/gateway-signaling";
+import FileManager from "@/components/files/FileManager";
 
 type User = { id: string; email: string; displayName: string };
 type Machine = { id: string; name: string; operatingSystem: string; cpuCores: number; memoryGb: number; storageGb: number; gpuClass: string | null; status: string; createdAt?: string; updatedAt?: string };
@@ -489,6 +490,7 @@ export default function Home() {
             reconnecting={busy}
             sessionExpiresAt={remoteExpiresAt}
           />}
+          <FileManager />
           <section className="account-panel">
             <div className="security-heading"><div><div className="eyebrow">ACCOUNT PROFILE</div><h3>प्रोफाइल और पासवर्ड</h3><p>अपना नाम अपडेट करें और जरूरत पड़ने पर पासवर्ड बदलें।</p></div></div>
             <form className="account-form" onSubmit={e => { e.preventDefault(); saveProfile(); }}>
