@@ -34,7 +34,7 @@ export default function FileManager() {
   const [message, setMessage] = useState("");
   const current = crumbs[crumbs.length - 1];
 
-  const load = useCallback(async (parentId: string | null, search = activeSearch, type = fileType) => {
+  const load = useCallback(async (parentId: string | null, search: string, type: string) => {
     setLoading(true);
     try {
       const folderQuery = parentId ? "?parentId=" + encodeURIComponent(parentId) : "";
@@ -62,9 +62,9 @@ export default function FileManager() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "सूची नहीं खुल सकी।");
     } finally { setLoading(false); }
-  }, [activeSearch, fileType]);
+  }, []);
 
-  useEffect(() => { void load(null); }, [load]);
+  useEffect(() => { void load(null, "", "all"); }, [load]);
 
   async function createFolder(event: React.FormEvent) {
     event.preventDefault();
@@ -79,7 +79,7 @@ export default function FileManager() {
       if (!response.ok) throw new Error(data.error || "फ़ोल्डर नहीं बन सका।");
       setName("");
       setMessage(data.message);
-      await load(current.id);
+      await load(current.id, activeSearch, fileType);
     } catch (error) { setMessage(error instanceof Error ? error.message : "फ़ोल्डर नहीं बन सका।"); }
     finally { setBusy(false); }
   }
@@ -96,7 +96,7 @@ export default function FileManager() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "नाम नहीं बदला जा सका।");
       setMessage(data.message);
-      await load(current.id);
+      await load(current.id, activeSearch, fileType);
     } catch (error) { setMessage(error instanceof Error ? error.message : "नाम नहीं बदला जा सका।"); }
     finally { setBusy(false); }
   }
@@ -109,7 +109,7 @@ export default function FileManager() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "फ़ोल्डर नहीं हटाया जा सका।");
       setMessage(data.message);
-      await load(current.id);
+      await load(current.id, activeSearch, fileType);
     } catch (error) { setMessage(error instanceof Error ? error.message : "फ़ोल्डर नहीं हटाया जा सका।"); }
     finally { setBusy(false); }
   }
@@ -124,7 +124,7 @@ export default function FileManager() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "फ़ाइल अपडेट नहीं हो सकी।");
       setMessage(data.message);
-      await load(current.id);
+      await load(current.id, activeSearch, fileType);
     } catch (error) { setMessage(error instanceof Error ? error.message : "फ़ाइल अपडेट नहीं हो सकी।"); }
     finally { setBusy(false); }
   }
@@ -143,7 +143,7 @@ export default function FileManager() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "फ़ाइल रिकॉर्ड नहीं हटाया जा सका।");
       setMessage(data.message);
-      await load(current.id);
+      await load(current.id, activeSearch, fileType);
     } catch (error) { setMessage(error instanceof Error ? error.message : "फ़ाइल रिकॉर्ड नहीं हटाया जा सका।"); }
     finally { setBusy(false); }
   }
@@ -162,13 +162,13 @@ export default function FileManager() {
 
   function openFolder(folder: Folder) {
     setCrumbs(previous => [...previous, { id: folder.id, name: folder.name }]);
-    void load(folder.id);
+    void load(folder.id, activeSearch, fileType);
   }
 
   function goTo(index: number) {
     const next = crumbs.slice(0, index + 1);
     setCrumbs(next);
-    void load(next[next.length - 1].id);
+    void load(next[next.length - 1].id, activeSearch, fileType);
   }
 
   return (
