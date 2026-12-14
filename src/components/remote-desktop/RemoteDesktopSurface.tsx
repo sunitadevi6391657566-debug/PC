@@ -5,7 +5,7 @@ import type { PointerEvent } from "react";
 
 export type RemoteDesktopInput = {
   type: "pointer" | "key";
-  action: string;
+  action: "down" | "up" | "move";
   x?: number;
   y?: number;
   button?: number;
@@ -96,7 +96,7 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
         </div>}
       </div>
       {keyboardOpen && <div className="remote-keyboard-help"><span>कंप्यूटर कीबोर्ड इस्तेमाल करने के लिए स्क्रीन पर टैप करें और टाइप करें।</span><button type="button" onClick={() => surfaceRef.current?.focus()}>स्क्रीन फोकस करें</button></div>}
-      <p className="remote-footnote">माउस और कीबोर्ड इनपुट अभी केवल सुरक्षित गेटवे ट्रांसपोर्ट से जोड़ने के लिए तैयार हैं।</p>
+      <p className="remote-footnote">माउस और कीबोर्ड इनपुट WebRTC डेटा चैनल से भेजे जाते हैं। गेटवे तथा दूरस्थ मशीन को इन संदेशों का समर्थन करना आवश्यक है।</p>
     </section>
   );
 }
