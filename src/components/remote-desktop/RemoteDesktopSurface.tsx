@@ -56,6 +56,42 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
   }
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("cloudlink.remote-workspace.v1");
+      if (saved) {
+        const preferences = JSON.parse(saved) as { fit?: unknown; audioEnabled?: unknown; keyboardOpen?: unknown };
+        if (typeof preferences.fit === "boolean") setFit(preferences.fit);
+        if (typeof preferences.audioEnabled === "boolean") setAudioEnabled(preferences.audioEnabled);
+        if (typeof preferences.keyboardOpen === "boolean") setKeyboardOpen(preferences.keyboardOpen);
+      }
+    } catch {
+      // Ignore unavailable storage or invalid saved preferences.
+    }
+    setPreferencesLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!preferencesLoaded) return;
+    try {
+      window.localStorage.setItem("cloudlink.remote-workspace.v1", JSON.stringify({ fit, audioEnabled, keyboardOpen }));
+    } catch {
+      // The workspace remains usable when browser storage is unavailable.
+    }
+  }, [fit, audioEnabled, keyboardOpen, preferencesLoaded]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const updatePictureInPicture = () => setPictureInPicture(document.pictureInPictureElement === video);
+    video.addEventListener("enterpictureinpicture", updatePictureInPicture);
+    video.addEventListener("leavepictureinpicture", updatePictureInPicture);
+    return () => {
+      video.removeEventListener("enterpictureinpicture", updatePictureInPicture);
+      video.removeEventListener("leavepictureinpicture", updatePictureInPicture);
+    };
+  }, [stream]);
+
+  useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
     video.srcObject = stream;
@@ -107,7 +143,18 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
     onInput({ type: "pointer", action, x, y, button: event.button >= 0 ? event.button : 0 });
   }
 
-  async function togglePictureInPicture() {\n    const video = videoRef.current;\n    if (!video || !stream || !("pictureInPictureEnabled" in document) || !document.pictureInPictureEnabled) return;\n    try {\n      if (document.pictureInPictureElement === video) await document.exitPictureInPicture();\n      else await video.requestPictureInPicture();\n    } catch {\n      // Picture-in-picture may be unavailable or blocked by the browser.\n    }\n  }\n\n  async function toggleFullscreen() {
+  async function togglePictureInPicture() {
+    const video = videoRef.current;
+    if (!video || !stream || !("pictureInPictureEnabled" in document) || !document.pictureInPictureEnabled) return;
+    try {
+      if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
+      else await video.requestPictureInPicture();
+    } catch {
+      // Picture-in-picture may be unavailable or blocked by the browser.
+    }
+  }
+
+  async function toggleFullscreen() {
     const target = surfaceRef.current;
     if (!target) return;
     try {
@@ -126,7 +173,8 @@ export default function RemoteDesktopSurface({ title, connected, stream = null, 
           <button type="button" onClick={() => setFit(value => !value)}>{fit ? "मूल आकार" : "स्क्रीन में फिट"}</button>
           <button type="button" onClick={() => setKeyboardOpen(value => !value)} aria-expanded={keyboardOpen}>कीबोर्ड</button>
           <button type="button" onClick={() => setAudioEnabled(value => !value)} disabled={!stream} aria-pressed={audioEnabled}>{audioEnabled ? "आवाज़ बंद" : "आवाज़ चालू"}</button>
-          <button type="button" onClick={togglePictureInPicture} disabled={!stream || !("pictureInPictureEnabled" in document) || !document.pictureInPictureEnabled} aria-pressed={pictureInPicture}>{pictureInPicture ? "फ्लोटिंग वीडियो बंद" : "फ्लोटिंग वीडियो"}</button>\n          <button type="button" onClick={toggleFullscreen}>{fullScreen ? "फुल स्क्रीन बंद" : "फुल स्क्रीन"}</button>
+          <button type="button" onClick={togglePictureInPicture} disabled={!stream || !("pictureInPictureEnabled" in document) || !document.pictureInPictureEnabled} aria-pressed={pictureInPicture}>{pictureInPicture ? "फ्लोटिंग वीडियो बंद" : "फ्लोटिंग वीडियो"}</button>
+          <button type="button" onClick={toggleFullscreen}>{fullScreen ? "फुल स्क्रीन बंद" : "फुल स्क्रीन"}</button>
           <button type="button" onClick={() => { releaseHeldKeys(); onDisconnect(); }}>बंद करें</button>
         </div>
       </header>
