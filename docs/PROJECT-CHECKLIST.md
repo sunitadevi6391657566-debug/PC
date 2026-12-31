@@ -166,7 +166,7 @@
 2. काम शुरू करने से पहले codebase में जाँचें कि वह पहले से implement तो नहीं है।
 3. एक बार पूरा हुआ item दोबारा implement न करें؛ जरूरत हो तो केवल test/fix करें और उसी item पर दर्ज करें।
 4. [x] तभी लगाएँ जब implementation और acceptance test दोनों पास हों। External provider unavailable हो तो [~] रखें और blocker लिखें।
-5. हर commit इसी `main` branch پر ہو؛ ہر بار اس فہرست کو اسی commit میں اپڈیٹ کریں۔
+5. हर commit इसी `main` branch पर हो؛ ہر بار اس فہرست کو اسی commit میں اپڈیٹ کریں۔
 6. ہر مرحلے کے بعد اسی فہرست کو دوبارہ پڑھ کر اگلا نمبر منتخب کریں۔
 7. कोई feature हटाना या मौजूदा layout तोड़ना नहीं; बदलाव backward-compatible रखें।
 8. अभी app-side items 01–36 पर काम करें। Infrastructure items 37 onward बाद में, provider चुनने और मंजूरी के बाद करें।
