@@ -29,7 +29,7 @@
 - [x] Usage records foundation और provider-sourced records display
 - [x] Usage refresh तथा loading/error feedback
 - [x] Health endpoint app health और running cloud computer में अंतर बताता है
-- [ ] 01. पूरे dashboard का automated और manual functional test
+- [~] 01. पूरे dashboard का automated और manual functional test — CI validation workflow जोड़ा गया है; पहला GitHub Actions run और वास्तविक functional/E2E परीक्षण अभी बाकी हैं।
 - [ ] 02. Dashboard responsive layout, accessibility और bug-fix pass
 
 ## B. मशीन और रिमोट डेस्कटॉप ऐप-साइड
@@ -173,4 +173,4 @@
 
 ## वर्तमान सत्यापन स्थिति
 
-पिछली उपलब्ध repository समीक्षा में नवीनतम source changes के लिए automated build, lint और integration test run प्रमाणित नहीं था। इसलिए ऊपर के [x] केवल source implementation दर्शाते हैं, production readiness नहीं। अगला कदम पहले 01–02 का validation है; उसके बाद dependency के अनुसार क्रमांकित अधूरे काम पूरे होंगे।
+`.github/workflows/validation.yml` जोड़ा गया है। यह Node.js 20 पर dependency install, Prisma client generation, ESLint, TypeScript type-check और production build चलाएगा; CI में provider बंद रहेगा और केवल CI के लिए placeholder database URL/secret होंगे। पहला workflow run अभी परिणाम नहीं दे चुका है, इसलिए item 01 को [~] रखा गया है। Automated Dashboard interaction/E2E और manual browser/device acceptance tests अभी बाकी हैं। ऊपर के [x] source implementation दर्शाते हैं, production readiness नहीं।
